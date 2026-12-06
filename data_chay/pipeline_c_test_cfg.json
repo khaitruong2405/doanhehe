@@ -1,0 +1,12 @@
+{
+  "roi_top_pct": 35,
+  "white_thresh": 180,
+  "filter_mode": "ADAPTIVE",
+  "use_clahe": false,
+  "use_morph": false,
+  "morph_k": 5,
+  "n_windows": 9,
+  "win_margin": 20,
+  "min_pts": 3,
+  "ema_alpha": 0.3
+}

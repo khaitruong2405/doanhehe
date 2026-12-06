@@ -1,0 +1,1 @@
+PASS EEZ/native voice UI removal, no speech assets/player in build, warning-driven power, no boot event, protected actuator/web/config hashes unchanged.

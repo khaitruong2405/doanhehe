@@ -1,0 +1,34 @@
+#ifndef RADAR_H
+#define RADAR_H
+#include "stm32f1xx_hal.h"
+#define RADAR_COUNT 3U
+#define RADAR_INVALID 999U
+/* Protocol sentinel, NOT a measured distance: completed echo beyond 400 cm. */
+#define RADAR_NO_TARGET 401U
+#define RADAR_FRESH_MS 1000U
+typedef struct {
+    uint32_t distance_cm;
+    uint32_t raw_cm;
+    uint32_t echo_us;
+    uint32_t status; /* 0 OK, 1 stuck HIGH, 2 no rise, 3 no fall, 4 invalid short pulse, 5 completed out-of-range */
+    uint32_t attempts;
+    uint32_t valid_samples;
+    uint32_t last_update_ms;
+    uint32_t batches;
+} RadarReading;
+/* All sensors face forward: 0 LEFT PB15/PA8; 1 RIGHT PB10/PB11; 2 CENTER PB6/PB7. */
+extern volatile RadarReading radar_readings[RADAR_COUNT];
+/* Diagnostic only: a completed long pulse is NOT a confirmed clear road. */
+extern volatile uint32_t radar_diag_complete[RADAR_COUNT];
+extern volatile uint32_t radar_diag_no_fall[RADAR_COUNT];
+extern volatile uint32_t radar_diag_high_us[RADAR_COUNT];
+extern volatile uint32_t radar_diag_max_echo_us[RADAR_COUNT];
+void Radar_Init(void);
+void Radar_Process(void);
+void Radar_SetEnabled(uint8_t enable);
+uint32_t Radar_FrontDistance(void);
+uint32_t Radar_SafetyDistance(void);
+uint32_t Radar_Distance(uint8_t index);
+uint32_t Radar_RearDistance(void);
+void Radar_OnEdge(uint16_t pin);
+#endif

@@ -1,0 +1,1 @@
+PASS actual combined serializers: ADAS readiness/features/ECU/lamp and speaker/LDW JSON valid within buffers.

@@ -1,0 +1,7 @@
+[
+  "main/gateway_http.c",
+  "main/gateway_user_intent.h",
+  "main/main.c",
+  "main/ui/screens.c",
+  "main/gateway_index_html.h"
+]

@@ -1,0 +1,19 @@
+{
+  "build": "success",
+  "flashed": false,
+  "phone_tested": false,
+  "binary_bytes": 1736448,
+  "binary_sha256": "56954dcb3b01711fd2dda2ea6ef76ad2342640b12096492ad7f4edba079bcc57",
+  "backup": "D:\\chat_lol\\saoluu\\cyd_web_link_20261204_131704",
+  "protected_files": 94,
+  "files": [
+    "main/gateway_blynk.c",
+    "main/gateway_index_html.h",
+    "main/gateway_http.c",
+    "main/gateway_web.c",
+    "main/gateway_wifi.c",
+    "include/gateway_web.h",
+    "include/gateway_wifi.h",
+    "include/cloud_retry.h"
+  ]
+}

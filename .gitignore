@@ -1,0 +1,19 @@
+# Generated files and local environments
+**/build*/
+**/.tools/
+**/.venv/
+**/venv/
+**/__pycache__/
+*.pyc
+*.log
+NUL
+# Local credentials
+.env
+.env.*
+!.env.example
+mang_chung/config/private/
+mang_chung/config/*.local.json
+mang_chung/config/wifi.bootstrap.json
+
+# Archive contains private keys and Wi-Fi tokens
+/AUDIT_LKA_EXPORT.zip

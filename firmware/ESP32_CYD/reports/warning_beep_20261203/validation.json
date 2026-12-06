@@ -1,0 +1,11 @@
+{
+  "build": "success",
+  "flashed": false,
+  "speech_linked": false,
+  "voice_ui_removed": true,
+  "warning_beeps_only": true,
+  "idle_dac_off": true,
+  "binary_bytes": 1728416,
+  "binary_sha256": "3d138a3ca6991c5ab13d6692b52ab45ef55c7cffda8413d630638566ea8f0a0b",
+  "backup": "D:\\chat_lol\\saoluu\\cyd_warning_beep_20261203_202808"
+}

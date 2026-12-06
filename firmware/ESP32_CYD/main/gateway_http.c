@@ -1,0 +1,1008 @@
+/* Laptop initiates connections; no inbound Windows firewall port required. */
+#include "gateway_http.h"
+#include "gateway_user_intent.h"
+#include "gateway_wifi.h"
+#include "gateway_uart.h"
+#include "gateway_state.h"
+#include "gateway_index_html.h"
+#include "gateway_web.h"
+#include "gateway_network_config.h"
+#include "vars.h"
+#include "nvs_flash.h"
+#include "nvs.h"
+#include "esp_http_server.h"
+#include "esp_timer.h"
+#include "esp_wifi.h"
+#include "esp_log.h"
+#include "esp_heap_caps.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/portmacro.h"
+#include "cJSON.h"
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+bool gateway_web_lka_generation(uint32_t generation);
+
+static const char *TAG = "GW_HTTP";
+static portMUX_TYPE state_lock = portMUX_INITIALIZER_UNLOCKED;
+static gateway_http_status_t state;
+static int64_t last_status_us;
+static httpd_handle_t server;
+static int s_steer_trim = 0;
+/* Assist is a steering-only lease; never grants motion authority. */
+static int s_assist_trim = 0;
+static uint32_t s_assist_trim_ms = 0;
+static uint32_t s_assist_generation = 0;
+static bool s_assist_enabled = false;
+static bool s_assist_valid = false;
+static bool s_assist_forward_active = false;
+static bool s_assist_blocked = false;
+
+/* Match the existing MANUAL forward mixer: negative means forward.
+ * Positive trim follows the existing positive steer convention.
+ * Speed remains the user-selected PWM ceiling; never boost either wheel. */
+static void assist_mix_forward(int speed, int trim, int *left, int *right) {
+    if (trim > speed) trim = speed;
+    if (trim < -speed) trim = -speed;
+    *left = -speed;
+    *right = -speed;
+    if (trim > 0) *left += trim;
+    else if (trim < 0) *right -= trim;
+}
+static bool s_lane_enabled;
+static int s_lane_left, s_lane_right;
+static uint32_t s_lane_sequence;
+static uint32_t s_lane_received_ms;
+/* Manual control independent watchdog variables */
+static bool s_manual_driving = false;
+static uint32_t s_manual_cmd_received_ms = 0;
+/* Browser commands can arrive on different HTTP sockets out of order.  Keep
+ * only the newest client command so an old drive request can never revive a
+ * motor after a newer STOP/release request. */
+static int64_t s_last_control_id;
+static bool s_mode_manual = true;
+static uint32_t s_auto_epoch;
+static uint32_t s_auto_entered_ms;
+static bool s_auto_has_command;
+/* User intent is diagnostic, never an actuator permission. */
+static bool s_user_requested_auto = false;
+static const char *s_auto_stop_reason = "NONE";
+
+void gateway_note_user_mode(bool auto_requested) {
+    portENTER_CRITICAL(&state_lock);
+    s_user_requested_auto = auto_requested;
+    s_auto_stop_reason = "NONE";
+    portEXIT_CRITICAL(&state_lock);
+}
+
+void gateway_note_auto_fault(gateway_auto_fault_t fault) {
+    portENTER_CRITICAL(&state_lock);
+    if (!s_mode_manual && s_user_requested_auto) {
+        s_auto_stop_reason = fault == GW_AUTO_FAULT_AEB ? "AEB_STOP" : "AUTO_WATCHDOG";
+    }
+    portEXIT_CRITICAL(&state_lock);
+}
+
+
+volatile float g_steering_requested = 0.0f;
+volatile float g_steering_effective = 0.0f;
+volatile float g_throttle_cmd = 0.0f;
+volatile float g_human_cmd = 0.0f;
+extern volatile int g_last_manual_left;
+extern volatile int g_last_manual_right;
+extern volatile uint32_t g_last_cmd_id;
+extern volatile uint32_t g_last_cmd_ts_ms;
+extern volatile bool g_last_cmd_valid;
+static char s_control_source[24] = "CYD_JOYSTICK";
+static char s_control_mode[16] = "MANUAL";
+
+/* Called on both touchscreen and phone mode changes. No wheel command here. */
+void gateway_drive_mode_changed(bool manual) {
+    portENTER_CRITICAL(&state_lock);
+    if (manual != s_mode_manual) {
+        s_mode_manual = manual;
+        if (!manual) { ++s_auto_epoch; s_auto_entered_ms=(uint32_t)(esp_timer_get_time()/1000ULL); }
+        s_lane_enabled=false; s_lane_left=0; s_lane_right=0;
+        s_lane_received_ms=0; s_manual_driving=false; s_auto_has_command=false;
+        s_assist_forward_active=false; s_assist_blocked=false;
+        g_last_cmd_valid=true;
+        g_last_manual_left=0;g_last_manual_right=0;
+        g_steering_requested=0;g_steering_effective=0;g_throttle_cmd=0;g_human_cmd=0;
+        strncpy(s_control_source,manual?"CYD_STOP":"AUTO_REQUEST",sizeof(s_control_source)-1);
+        strncpy(s_control_mode,manual?"MANUAL":"AUTO",sizeof(s_control_mode)-1);
+        /* This intent counter is independent of UART telemetry command IDs. */
+    }
+    portEXIT_CRITICAL(&state_lock);
+}
+
+
+
+static void load_steer_trim(void) {
+    nvs_handle_t h;
+    if (nvs_open("adas_cfg", NVS_READONLY, &h) == ESP_OK) {
+        int32_t val = 0;
+        if (nvs_get_i32(h, "trim", &val) == ESP_OK) {
+            if (val >= -30 && val <= 30) {
+                s_steer_trim = (int)val;
+                ESP_LOGI(TAG, "Loaded steer trim from NVS: %d%%", s_steer_trim);
+            }
+        }
+        nvs_close(h);
+    }
+}
+
+static void save_steer_trim(int trim) {
+    nvs_handle_t h;
+    if (nvs_open("adas_cfg", NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_i32(h, "trim", (int32_t)trim);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
+
+int gateway_get_steer_trim(void) {
+    return s_steer_trim;
+}
+
+void gateway_lane_command_invalidate(void)
+{
+    portENTER_CRITICAL(&state_lock);
+
+    s_lane_enabled = false;
+    s_lane_left = 0;
+    s_lane_right = 0;
+    s_lane_received_ms = 0;
+
+    // Co y KHONG reset s_lane_sequence.
+    // Sequence cu van phai bi tu choi.
+
+    portEXIT_CRITICAL(&state_lock);
+}
+
+bool gateway_lane_command_get(int *left, int *right) {
+    bool fresh;
+    portENTER_CRITICAL(&state_lock);
+    fresh = s_lane_enabled && (uint32_t)(esp_timer_get_time() / 1000ULL - s_lane_received_ms) <= 500U;
+    if (fresh) {
+        if (left) *left = s_lane_left;
+        if (right) *right = s_lane_right;
+    }
+    portEXIT_CRITICAL(&state_lock);
+    return fresh;
+}
+
+void gateway_manual_watchdog_check(void) {
+    bool trigger_stop = false;
+    gateway_snapshot_t assist_snapshot;
+    gateway_state_snapshot(&assist_snapshot);
+
+    portENTER_CRITICAL(&state_lock);
+    uint32_t now = (uint32_t)(esp_timer_get_time() / 1000ULL);
+    bool assist_expired = s_assist_forward_active &&
+        (s_assist_blocked || !s_assist_enabled || !s_assist_valid ||
+         !assist_snapshot.ecu_online || !gateway_web_lka_generation(s_assist_generation) ||
+         (uint32_t)(now - s_assist_trim_ms) > 500U);
+    if (s_manual_driving && (assist_expired || (uint32_t)(now - s_manual_cmd_received_ms) > 500U)) {
+        s_manual_driving = false;
+        if (s_assist_forward_active) s_assist_blocked = true;
+        s_assist_forward_active = false;
+        g_steering_requested = 0.0f;
+        g_steering_effective = 0.0f;
+        g_throttle_cmd = 0.0f;
+        g_human_cmd = 0.0f;
+        g_last_manual_left = 0;
+        g_last_manual_right = 0;
+        strncpy(s_control_source, assist_expired ? "ASSIST_STOP" : "MANUAL_WATCHDOG_STOP", sizeof(s_control_source) - 1);
+        trigger_stop = true;
+    }
+    portEXIT_CRITICAL(&state_lock);
+
+    if (trigger_stop) {
+        gateway_uart_send("MODE:MANUAL\nSTOP\n");
+        ESP_LOGW(TAG, "Manual/assist watchdog: Safe STOP sent to motors!");
+    }
+}
+
+void gateway_set_steer_trim(int trim) {
+    if (trim < -30) trim = -30;
+    if (trim > 30) trim = 30;
+    if (s_steer_trim != trim) {
+        s_steer_trim = trim;
+        save_steer_trim(trim);
+        ESP_LOGI(TAG, "Steer trim updated and saved: %d%%", trim);
+    }
+}
+
+static esp_err_t index_handler(httpd_req_t *req) {
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_send(req, GATEWAY_INDEX_HTML, HTTPD_RESP_USE_STRLEN);
+}
+
+static esp_err_t status_handler(httpd_req_t *req) {
+    gateway_snapshot_t snap;
+    gateway_state_snapshot(&snap);
+    enum { status_capacity = 2048 };
+    static char buf[status_capacity];
+    portENTER_CRITICAL(&state_lock);
+    float st_req = g_steering_requested;
+    float st_eff = g_steering_effective;
+    float th_cmd = g_throttle_cmd;
+    float h_cmd = g_human_cmd;
+    int ml = g_last_manual_left;
+    int mr = g_last_manual_right;
+    uint32_t cid = g_last_cmd_id;
+    uint32_t cts = g_last_cmd_ts_ms;
+    bool cvalid = g_last_cmd_valid;
+    char csrc[24];
+    strncpy(csrc, s_control_source, sizeof(csrc) - 1);
+    csrc[sizeof(csrc) - 1] = 0;
+    char cmode[16];
+    strncpy(cmode, s_control_mode, sizeof(cmode) - 1);
+    cmode[sizeof(cmode) - 1] = 0;
+    const bool requested_auto = s_user_requested_auto;
+    const bool effective_manual = s_mode_manual;
+    const bool lane_fresh = !effective_manual && s_lane_enabled &&
+        (uint32_t)(esp_timer_get_time()/1000ULL - s_lane_received_ms) <= 500U;
+    const char *auto_stop_reason = s_auto_stop_reason;
+    portEXIT_CRITICAL(&state_lock);
+
+    char web_metadata[256];
+    gateway_web_metadata(web_metadata, sizeof(web_metadata));
+    char adas_meta[384],speaker_meta[128];
+    gateway_web_telemetry_json(adas_meta,sizeof(adas_meta),speaker_meta,sizeof(speaker_meta));
+    int length = snprintf(buf, status_capacity,
+             "{\"ok\":true,\"steering_requested\":%.3f,\"steering_effective\":%.3f,\"throttle_cmd\":%.3f,"
+             "\"human_cmd\":%.3f,\"manual_left\":%d,\"manual_right\":%d,\"command_id\":%lu,\"command_ts_ms\":%lu,"
+             "\"control_source\":\"%s\",\"control_mode\":\"%s\",\"command_valid\":%s,\"firmware_version\":\"cyd-adas-v3.0-auto-web\",\"auto_epoch\":%lu,"
+             "\"distance_cm\":%d,\"rear_cm\":-1,\"alert\":false,\"trim\":%d,\"ecu_online\":%s,\"radar_clear\":%s,"
+             "\"radar_no_target_value\":401,\"radar_left_cm\":%d,\"radar_right_cm\":%d,\"radar_center_cm\":%d,"
+             "\"rx_frames\":%lu,\"invalid_frames\":%lu,"
+             "\"requested_mode\":\"%s\",\"motion_state\":\"%s\",\"auto_stop_reason\":\"%s\",\"web\":%s,\"adas\":%s,\"speaker\":%s}",
+             st_req, st_eff, th_cmd, h_cmd, ml, mr,
+             (unsigned long)cid, (unsigned long)cts,
+             csrc, cmode, cvalid ? "true" : "false", (unsigned long)s_auto_epoch,
+             snap.distance_valid ? snap.distance_cm : -1, s_steer_trim,
+             snap.ecu_online ? "true" : "false", snap.radar_clear ? "true" : "false",
+             snap.dist_fl, snap.dist_fr, snap.dist_fc,
+             (unsigned long)snap.rx_frames, (unsigned long)snap.invalid_frames,
+             requested_auto ? "AUTO" : "MANUAL",
+             requested_auto ? (effective_manual ? "AUTO_SAFETY_STOP" : (lane_fresh ? "AUTO_COMMAND_FRESH" : "AUTO_WAIT_GUIDANCE")) : "MANUAL",
+             auto_stop_reason, web_metadata, adas_meta, speaker_meta);
+    if (length < 0 || length >= status_capacity) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Status overflow");
+    }
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    esp_err_t res = httpd_resp_sendstr(req, buf);
+    return res;
+}
+
+static esp_err_t car_status_handler(httpd_req_t *req) {
+    return status_handler(req);
+}
+
+static esp_err_t car_control_handler(httpd_req_t *req) {
+    char buf[256] = {0};
+    int ret = httpd_req_recv(req, buf, sizeof(buf) - 1);
+    if (ret <= 0) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Bad Request");
+    }
+    buf[ret] = 0;
+
+    cJSON *json = cJSON_Parse(buf);
+    if (!json) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid JSON");
+    }
+
+    cJSON *j_mode = cJSON_GetObjectItem(json, "mode");
+    cJSON *j_spd = cJSON_GetObjectItem(json, "speed");
+    cJSON *j_dir = cJSON_GetObjectItem(json, "dir");
+    cJSON *j_stop = cJSON_GetObjectItem(json, "stop");
+    cJSON *j_trim = cJSON_GetObjectItem(json, "trim");
+    cJSON *j_steer = cJSON_GetObjectItem(json, "steer");
+    cJSON *j_id = cJSON_GetObjectItem(json, "id");
+
+    bool explicit_stop=cJSON_IsNumber(j_stop) && j_stop->valueint==1;
+    bool valid_id=cJSON_IsNumber(j_id) && isfinite(j_id->valuedouble) &&
+                  j_id->valuedouble>=1.0 && j_id->valuedouble<=9007199254740991.0 &&
+                  floor(j_id->valuedouble)==j_id->valuedouble;
+    if (!explicit_stop && !valid_id) {
+        cJSON_Delete(json);
+        return httpd_resp_send_err(req,HTTPD_400_BAD_REQUEST,"Missing command id");
+    }
+    int64_t command_id=valid_id?(int64_t)j_id->valuedouble:0;
+    bool stale=false;
+    portENTER_CRITICAL(&state_lock);
+    if (!explicit_stop && command_id<=s_last_control_id) stale=true;
+    if (command_id>s_last_control_id) s_last_control_id=command_id;
+    portEXIT_CRITICAL(&state_lock);
+    if (stale) {
+        cJSON_Delete(json);httpd_resp_set_type(req,"application/json");
+        return httpd_resp_sendstr(req,"{\"ok\":true,\"stale\":true}");
+    }
+    int mode=j_mode?j_mode->valueint:0;
+    int speed=j_spd?j_spd->valueint:0;
+    int dir=j_dir?j_dir->valueint:0;
+    int stop_flag=explicit_stop?1:0;
+    if (j_trim) {
+        gateway_set_steer_trim(j_trim->valueint);
+    }
+
+    float steer_req = 0.0f;
+    if (j_steer && cJSON_IsNumber(j_steer)) {
+        steer_req = (float)j_steer->valuedouble;
+    } else if (dir == 3) {
+        steer_req = -1.0f;
+    } else if (dir == 4) {
+        steer_req = 1.0f;
+    }
+
+    cJSON_Delete(json);
+
+    if (steer_req < -1.0f) steer_req = -1.0f;
+    if (steer_req > 1.0f) steer_req = 1.0f;
+    if (speed < 0) speed = 0;
+    if (speed > 100) speed = 100;
+
+    char cmd[48];
+    gateway_note_user_mode(mode == 1 && stop_flag != 1);
+    if (stop_flag == 1 || (mode != 1 && (speed == 0 || (dir == 0 && fabsf(steer_req) < 0.01f)))) {
+        gateway_lane_command_invalidate();
+        set_var_is_mode_manual(true);
+        gateway_uart_send("MODE:MANUAL\nSTOP\n");
+        portENTER_CRITICAL(&state_lock);
+        s_manual_driving = false;
+        s_assist_forward_active = false;
+        s_assist_blocked = false;
+        g_steering_requested = 0.0f;
+        g_steering_effective = 0.0f;
+        g_throttle_cmd = 0.0f;
+        g_human_cmd = 0.0f;
+        g_last_manual_left = 0;
+        g_last_manual_right = 0;
+        g_last_cmd_id = (uint32_t)command_id;
+        g_last_cmd_ts_ms = (uint32_t)(esp_timer_get_time() / 1000ULL);
+        g_last_cmd_valid = true;
+        strncpy(s_control_source, (stop_flag == 1) ? "CYD_STOP" : "CYD_JOYSTICK", sizeof(s_control_source) - 1);
+        strncpy(s_control_mode, "MANUAL", sizeof(s_control_mode) - 1);
+        portEXIT_CRITICAL(&state_lock);
+        ESP_LOGI(TAG, "HTTP -> STOP / ZERO_SPEED");
+    } else if (mode == 1) {
+        set_var_is_mode_manual(false);
+        /* AUTO is an intent only. Windows owns every PWM in AUTO. */
+        gateway_uart_send("ADAS:ON\nMODE:AUTO\nSTOP\n");
+        int left=0,right=0;
+        portENTER_CRITICAL(&state_lock);
+        s_manual_driving = false;
+        g_steering_requested = 0.0f;
+        g_steering_effective = (speed > 0) ? ((float)(right - left) / (float)speed) : 0.0f;
+        g_throttle_cmd = (float)speed / 45.0f;
+        if (g_throttle_cmd > 1.0f) g_throttle_cmd = 1.0f;
+        g_human_cmd = g_steering_effective;
+        g_last_manual_left = left;
+        g_last_manual_right = right;
+        g_last_cmd_id = (uint32_t)command_id;
+        g_last_cmd_ts_ms = (uint32_t)(esp_timer_get_time() / 1000ULL);
+        g_last_cmd_valid = true;
+        strncpy(s_control_source, "AUTO_REQUEST", sizeof(s_control_source) - 1);
+        strncpy(s_control_mode, "AUTO", sizeof(s_control_mode) - 1);
+        portEXIT_CRITICAL(&state_lock);
+        ESP_LOGI(TAG, "AUTO requested: waiting for Windows PWM");
+    } else {
+        set_var_is_mode_manual(true);
+        gateway_uart_send("ADAS:ON\nMODE:MANUAL\n");
+
+        int left = 0, right = 0;
+        if (dir == 2) {
+            // Lui: xung duong (+)
+            if (steer_req < 0.0f) {
+                left = speed;
+                right = (int)roundf((float)speed * (1.0f + steer_req));
+            } else if (steer_req > 0.0f) {
+                right = speed;
+                left = (int)roundf((float)speed * (1.0f - steer_req));
+            } else {
+                left = speed;
+                right = speed;
+            }
+            if (left > speed) left = speed;
+            if (left < 0) left = 0;
+            if (right > speed) right = speed;
+            if (right < 0) right = 0;
+        } else {
+            // Tien & Re: xung am (-) [Smooth Teach Mixer - Chuan huong Trai/Phai vat ly]
+            // Speed la gioi han PWM toi da.
+            // Khi re chi giam PWM ben banh phia trong, khong tang ben ngoai vuot qua Speed.
+            // Khong dao chieu banh khi vua tien vua re (PWM luon <= 0).
+            if (steer_req < 0.0f) {
+                // Re Trai: Banh trai giu -Speed, banh phai giam PWM
+                left = -speed;
+                right = -(int)roundf((float)speed * (1.0f + steer_req));
+            } else if (steer_req > 0.0f) {
+                // Re Phai: Banh phai giu -Speed, banh trai giam PWM
+                right = -speed;
+                left = -(int)roundf((float)speed * (1.0f - steer_req));
+            } else {
+                left = -speed;
+                right = -speed;
+            }
+            if (left < -speed) left = -speed;
+            if (left > 0) left = 0;
+            if (right < -speed) right = -speed;
+            if (right > 0) right = 0;
+        }
+
+        bool assisted = false;
+        bool assist_stop = false;
+        gateway_snapshot_t assist_snapshot;
+        gateway_state_snapshot(&assist_snapshot);
+        portENTER_CRITICAL(&state_lock);
+        if (dir == 1 && fabsf(steer_req) < 0.01f) {
+            uint32_t now_t = (uint32_t)(esp_timer_get_time() / 1000ULL);
+            bool fresh = s_assist_valid && (uint32_t)(now_t - s_assist_trim_ms) <= 500U &&
+                assist_snapshot.ecu_online && gateway_web_lka_generation(s_assist_generation);
+            if (s_assist_blocked || (s_assist_enabled && !fresh)) {
+                s_assist_blocked = true;
+                s_assist_forward_active = false;
+                assist_stop = true;
+                left = 0;
+                right = 0;
+            } else if (s_assist_enabled) {
+                assist_mix_forward(speed, s_assist_trim, &left, &right);
+                s_assist_forward_active = true;
+                assisted = true;
+            } else {
+                s_assist_forward_active = false;
+            }
+        } else {
+            /* Explicit manual steering/reverse retains existing priority. */
+            s_assist_forward_active = false;
+        }
+        portEXIT_CRITICAL(&state_lock);
+
+        float steer_eff = 0.0f;
+        if (speed > 0) {
+            if (dir == 2) {
+                steer_eff = (float)(right - left) / (float)speed;
+            } else {
+                steer_eff = (float)(left - right) / (float)speed;
+            }
+        }
+        if (steer_eff < -1.0f) steer_eff = -1.0f;
+        if (steer_eff > 1.0f) steer_eff = 1.0f;
+
+        portENTER_CRITICAL(&state_lock);
+        s_manual_driving = !assist_stop;
+        s_manual_cmd_received_ms = (uint32_t)(esp_timer_get_time() / 1000ULL);
+        g_steering_requested = steer_req;
+        g_steering_effective = steer_eff;
+        g_throttle_cmd = assist_stop ? 0.0f : (float)speed / 45.0f;
+        if (g_throttle_cmd > 1.0f) g_throttle_cmd = 1.0f;
+        g_human_cmd = steer_eff;
+        g_last_manual_left = left;
+        g_last_manual_right = right;
+        g_last_cmd_id = (uint32_t)command_id;
+        g_last_cmd_ts_ms = (uint32_t)(esp_timer_get_time() / 1000ULL);
+        g_last_cmd_valid = true;
+        strncpy(s_control_source, assist_stop ? "ASSIST_STOP" : (assisted ? "MURTAZA_ASSIST" : "CYD_JOYSTICK"), sizeof(s_control_source) - 1);
+        strncpy(s_control_mode, "MANUAL", sizeof(s_control_mode) - 1);
+        portEXIT_CRITICAL(&state_lock);
+
+        if (assist_stop) {
+            gateway_uart_send("STOP\n");
+            httpd_resp_set_type(req, "application/json");
+            return httpd_resp_sendstr(req, "{\"ok\":true,\"assist_blocked\":true}");
+        }
+        snprintf(cmd, sizeof(cmd), "M:%d,%d\n", left, right);
+        gateway_uart_send(cmd);
+        ESP_LOGI(TAG, "HTTP Manual -> %s (steer_req=%.2f, eff=%.2f)", cmd, steer_req, steer_eff);
+    }
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+    return httpd_resp_sendstr(req, "{\"ok\":true}");
+}
+
+static esp_err_t lane_control_handler(httpd_req_t *req)
+{
+    char token[65];
+
+    // 1. Xac thuc Windows Gateway
+    if (httpd_req_get_hdr_value_str(
+            req, "X-ADAS-Key",
+            token, sizeof(token)) != ESP_OK ||
+        strcmp(token, GATEWAY_PAIRING_TOKEN) != 0) {
+
+        return httpd_resp_send_err(
+            req, HTTPD_403_FORBIDDEN, "Pairing required");
+    }
+
+    // 2. Doc day du HTTP body
+    if (req->content_len <= 0 || req->content_len >= 192) {
+        return httpd_resp_send_err(
+            req, HTTPD_400_BAD_REQUEST, "Invalid lane command");
+    }
+
+    char body[192];
+    size_t received = 0;
+    const size_t expected = (size_t)req->content_len;
+
+    while (received < expected) {
+        int n = httpd_req_recv(
+            req, body + received, expected - received);
+
+        if (n <= 0) {
+            return httpd_resp_send_err(
+                req, HTTPD_400_BAD_REQUEST,
+                "Incomplete lane command");
+        }
+
+        received += (size_t)n;
+    }
+
+    body[received] = '\0';
+
+    // 3. Parse JSON
+    cJSON *root = cJSON_Parse(body);
+
+    if (!root) {
+        return httpd_resp_send_err(
+            req, HTTPD_400_BAD_REQUEST, "Invalid JSON");
+    }
+
+    const cJSON *protocol =
+        cJSON_GetObjectItemCaseSensitive(root, "protocol");
+
+    const cJSON *enabled =
+        cJSON_GetObjectItemCaseSensitive(root, "enabled");
+
+    const cJSON *sequence =
+        cJSON_GetObjectItemCaseSensitive(root, "sequence");
+
+    const cJSON *left =
+        cJSON_GetObjectItemCaseSensitive(root, "left");
+
+    const cJSON *right =
+        cJSON_GetObjectItemCaseSensitive(root, "right");
+
+    bool valid =
+        cJSON_IsNumber(protocol) &&
+        protocol->valuedouble == 1.0 &&
+        cJSON_IsBool(enabled) &&
+        cJSON_IsNumber(sequence) &&
+        cJSON_IsNumber(left) &&
+        cJSON_IsNumber(right);
+
+    if (!valid) {
+        cJSON_Delete(root);
+        return httpd_resp_send_err(
+            req, HTTPD_400_BAD_REQUEST,
+            "Invalid lane command");
+    }
+
+    // 4. Sequence: uint32, nguyen duong, khong tran so
+    double seq_value = sequence->valuedouble;
+
+    if (!(seq_value >= 1.0 &&
+          seq_value <= 4294967295.0)) {
+
+        cJSON_Delete(root);
+        return httpd_resp_send_err(
+            req, HTTPD_400_BAD_REQUEST,
+            "Sequence out of range");
+    }
+
+    uint32_t seq = (uint32_t)seq_value;
+
+    if ((double)seq != seq_value) {
+        cJSON_Delete(root);
+        return httpd_resp_send_err(
+            req, HTTPD_400_BAD_REQUEST,
+            "Sequence must be integer");
+    }
+
+    // 5. PWM phai la so nguyen trong [-50, 50] (am = tien, duong = lui, hoac 0 khi STOP)
+    double lv = left->valuedouble;
+    double rv = right->valuedouble;
+
+    if (!(lv >= -50.0 && lv <= 50.0 &&
+          rv >= -50.0 && rv <= 50.0)) {
+
+        cJSON_Delete(root);
+        return httpd_resp_send_err(
+            req, HTTPD_400_BAD_REQUEST,
+            "Lane PWM out of range");
+    }
+
+    int l = (int)lv;
+    int r = (int)rv;
+
+    if ((double)l != lv || (double)r != rv) {
+        cJSON_Delete(root);
+        return httpd_resp_send_err(
+            req, HTTPD_400_BAD_REQUEST,
+            "Lane PWM must be integer");
+    }
+
+    bool requested_enabled = cJSON_IsTrue(enabled);
+    const cJSON *epoch=cJSON_GetObjectItemCaseSensitive(root,"auto_epoch");
+    bool epoch_valid=cJSON_IsNumber(epoch) && isfinite(epoch->valuedouble);
+    double requested_epoch=epoch_valid?epoch->valuedouble:-1;
+
+    // STOP / disabled phai luu PWM = 0
+    if (!requested_enabled) {
+        l = 0;
+        r = 0;
+    }
+
+    cJSON_Delete(root);
+
+    // 6. Cap nhat trang thai nguyen tu
+    bool accepted = false;
+    const char *reason = "ACCEPTED";
+    uint32_t stored_seq;
+    int stored_left;
+    int stored_right;
+    bool stored_enabled;
+
+    uint32_t now =
+        (uint32_t)(esp_timer_get_time() / 1000ULL);
+
+    portENTER_CRITICAL(&state_lock);
+
+    if (requested_enabled) {
+        if (s_mode_manual) reason = "NOT_AUTO";
+        else if (!epoch_valid || requested_epoch != (double)s_auto_epoch) reason = "EPOCH_MISMATCH";
+        else if (seq <= s_lane_sequence) reason = "STALE_SEQUENCE";
+    }
+
+    // Khong cho sequence cu duoc chap nhan lai
+    // sau khi watchdog 500ms het han.
+    if (!requested_enabled || (seq > s_lane_sequence && !s_mode_manual && epoch_valid && requested_epoch==(double)s_auto_epoch)) {
+
+        if (seq > s_lane_sequence) s_lane_sequence = seq;
+        s_lane_enabled = requested_enabled;
+        if (requested_enabled) s_auto_has_command=true;
+
+        s_lane_left = l;
+        s_lane_right = r;
+
+        s_lane_received_ms = now;
+        accepted = true;
+    }
+
+    stored_seq = s_lane_sequence;
+    stored_left = s_lane_left;
+    stored_right = s_lane_right;
+    stored_enabled = s_lane_enabled;
+
+    portEXIT_CRITICAL(&state_lock);
+
+    /* Disabled/STOP is immediate, including stale-sequence STOP. */
+    if (!requested_enabled && !get_var_is_mode_manual()) gateway_uart_send("STOP\n");
+
+    // 7. Tra ve ket qua luu lenh tai CYD
+    char response[256];
+
+    snprintf(
+        response, sizeof(response),
+        "{\"ok\":true,"
+        "\"accepted\":%s,"
+        "\"sequence\":%lu,"
+        "\"stored_sequence\":%lu,"
+        "\"stored_enabled\":%s,"
+        "\"stored_left\":%d,"
+        "\"stored_right\":%d,"
+        "\"reason\":\"%s\"}",
+        accepted ? "true" : "false",
+        (unsigned long)seq,
+        (unsigned long)stored_seq,
+        stored_enabled ? "true" : "false",
+        stored_left,
+        stored_right,
+        reason
+    );
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+
+    return httpd_resp_sendstr(req, response);
+}
+
+
+static esp_err_t health(httpd_req_t *req) {
+    uint8_t mac[6] = {0};
+    esp_wifi_get_mac(WIFI_IF_STA, mac);
+    gateway_http_status_t status;
+    gateway_http_snapshot(&status);
+    char json[640];
+    snprintf(json, sizeof(json),
+        "{\"device\":\"esp32-cyd\",\"firmware\":\"cyd-adas-idf-v1\","
+        "\"device_id\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"uptime_s\":%llu,"
+        "\"server_online\":%s,\"camera_known\":%s,\"camera_online\":%s,\"status_updates\":%lu,\"free_internal_heap\":%u,\"min_internal_heap\":%u,\"largest_internal_block\":%u,\"ap_clients\":%u,\"sta_connected\":%s}",
+        mac[0],mac[1],mac[2],mac[3],mac[4],mac[5],
+        (unsigned long long)(esp_timer_get_time()/1000000ULL),
+        status.server_online?"true":"false",status.camera_known?"true":"false",
+        status.camera_online?"true":"false",(unsigned long)status.status_ok,(unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT),(unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT),(unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT),gateway_wifi_ap_client_count(),gateway_wifi_connected()?"true":"false");
+    httpd_resp_set_type(req,"application/json");
+    httpd_resp_set_hdr(req,"Cache-Control","no-store");
+    return httpd_resp_sendstr(req,json);
+}
+
+static esp_err_t server_status(httpd_req_t *req) {
+    char token[65];
+    if (httpd_req_get_hdr_value_str(req,"X-ADAS-Key",token,sizeof(token)) != ESP_OK ||
+        strcmp(token,GATEWAY_PAIRING_TOKEN) != 0)
+        return httpd_resp_send_err(req,HTTPD_403_FORBIDDEN,"Pairing required");
+    if (req->content_len <= 0 || req->content_len > 256)
+        return httpd_resp_send_err(req,HTTPD_400_BAD_REQUEST,"Invalid status");
+    char body[257]; size_t received=0;
+    while (received < req->content_len) {
+        int count=httpd_req_recv(req,body+received,req->content_len-received);
+        if (count <= 0) return ESP_FAIL;
+        received += count;
+    }
+    body[received]='\0';
+    cJSON *root=cJSON_Parse(body);
+    cJSON *protocol=cJSON_GetObjectItemCaseSensitive(root,"protocol");
+    cJSON *camera=cJSON_GetObjectItemCaseSensitive(root,"camera_online");
+    cJSON *j_fps=cJSON_GetObjectItemCaseSensitive(root,"fps");
+    float fps = (j_fps && cJSON_IsNumber(j_fps)) ? (float)j_fps->valuedouble : 0.0f;
+    cJSON *j_alert=cJSON_GetObjectItemCaseSensitive(root,"alert_id");
+    if (j_alert && cJSON_IsNumber(j_alert)) {
+        int aid = (int)j_alert->valuedouble;
+        if (aid >= 1 && aid <= 8) {
+            gateway_state_set_alert(aid, 2500);
+        }
+    }
+    if (!cJSON_IsNumber(protocol) || protocol->valuedouble != 1 || !cJSON_IsBool(camera)) {
+        cJSON_Delete(root);
+        return httpd_resp_send_err(req,HTTPD_400_BAD_REQUEST,"Invalid status");
+    }
+    bool cam=cJSON_IsTrue(camera);
+    cJSON_Delete(root);
+    portENTER_CRITICAL(&state_lock);
+    state.server_online=true; state.camera_known=true; state.camera_online=cam;
+    state.camera_fps = fps;
+    state.status_http_code=200; state.heartbeat_http_code=200;
+    state.status_ok++; state.heartbeat_ok++;
+    last_status_us=esp_timer_get_time();
+    portEXIT_CRITICAL(&state_lock);
+    httpd_resp_set_type(req,"application/json");
+
+    bool ai_req = get_var_adas_fcw() || get_var_adas_ldw();
+    bool is_man = get_var_is_mode_manual();
+    char *resp_buf = (char *)malloc(1024);
+    if (!resp_buf) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "OOM");
+    }
+    portENTER_CRITICAL(&state_lock);
+    float st_req = g_steering_requested;
+    float st_eff = g_steering_effective;
+    float th_cmd = g_throttle_cmd;
+    float h_cmd = g_human_cmd;
+    int ml = g_last_manual_left;
+    int mr = g_last_manual_right;
+    uint32_t cid = g_last_cmd_id;
+    uint32_t cts = g_last_cmd_ts_ms;
+    bool cvalid = g_last_cmd_valid;
+    char csrc[24];
+    strncpy(csrc, s_control_source, sizeof(csrc) - 1);
+    csrc[sizeof(csrc) - 1] = 0;
+    char cmode[16];
+    strncpy(cmode, s_control_mode, sizeof(cmode) - 1);
+    cmode[sizeof(cmode) - 1] = 0;
+    portEXIT_CRITICAL(&state_lock);
+
+    snprintf(resp_buf, 1024,
+             "{\"ok\":true,\"ai_enabled\":%s,\"aeb\":%s,\"ldw\":%s,\"fcw\":%s,\"lka\":%s,\"manual_mode\":%s,"
+             "\"steering_requested\":%.3f,\"steering_effective\":%.3f,\"throttle_cmd\":%.3f,\"human_cmd\":%.3f,"
+             "\"manual_left\":%d,\"manual_right\":%d,\"command_id\":%lu,\"command_ts_ms\":%lu,"
+             "\"control_source\":\"%s\",\"control_mode\":\"%s\",\"command_valid\":%s,\"firmware_version\":\"cyd-adas-v3.0-auto-web\",\"auto_epoch\":%lu}",
+             ai_req ? "true" : "false",
+             get_var_adas_aeb() ? "true" : "false",
+             get_var_adas_ldw() ? "true" : "false",
+             get_var_adas_fcw() ? "true" : "false",
+             get_var_adas_lka() ? "true" : "false",
+             is_man ? "true" : "false",
+             st_req, st_eff, th_cmd, h_cmd, ml, mr,
+             (unsigned long)cid, (unsigned long)cts,
+             csrc, cmode, cvalid ? "true" : "false", (unsigned long)s_auto_epoch);
+    esp_err_t res = httpd_resp_sendstr(req, resp_buf);
+    free(resp_buf);
+    return res;
+}
+
+static esp_err_t handle_alert_api(httpd_req_t *req) {
+    char body[128];
+    if (req->content_len <= 0 || req->content_len >= sizeof(body)) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid");
+    }
+    int received = httpd_req_recv(req, body, req->content_len);
+    if (received <= 0) return ESP_FAIL;
+    body[received] = '\0';
+    cJSON *root = cJSON_Parse(body);
+    if (!root) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Bad JSON");
+    cJSON *j_id = cJSON_GetObjectItemCaseSensitive(root, "alert_id");
+    if (j_id && cJSON_IsNumber(j_id)) {
+        int aid = (int)j_id->valuedouble;
+        if (aid >= 1 && aid <= 8) {
+            gateway_state_set_alert(aid, 3000);
+            cJSON_Delete(root);
+            httpd_resp_set_type(req, "application/json");
+            return httpd_resp_sendstr(req, "{\"ok\":true}");
+        }
+    }
+    cJSON_Delete(root);
+    return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid alert_id (1-8)");
+}
+
+static esp_err_t assist_trim_post_handler(httpd_req_t *req) {
+    char token[65];
+    if (!*GATEWAY_PAIRING_TOKEN ||
+        httpd_req_get_hdr_value_str(req, "X-ADAS-Key", token, sizeof(token)) != ESP_OK ||
+        strcmp(token, GATEWAY_PAIRING_TOKEN) != 0)
+        return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "Pairing required");
+    char buf[160];
+    if (req->content_len == 0 || req->content_len >= sizeof(buf))
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid assist length");
+    size_t used = 0;
+    while (used < req->content_len) {
+        int n = httpd_req_recv(req, buf + used, req->content_len - used);
+        if (n <= 0) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Incomplete assist");
+        used += (size_t)n;
+    }
+    buf[used] = '\0';
+    cJSON *root = cJSON_Parse(buf);
+    if (!root) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid JSON");
+    cJSON *e = cJSON_GetObjectItem(root, "enabled");
+    cJSON *v = cJSON_GetObjectItem(root, "valid");
+    cJSON *t = cJSON_GetObjectItem(root, "trim");
+    if (!cJSON_IsBool(e) || !cJSON_IsBool(v) || !cJSON_IsNumber(t) ||
+        !isfinite(t->valuedouble) || t->valuedouble < -15.0 ||
+        t->valuedouble > 15.0 || floor(t->valuedouble) != t->valuedouble) {
+        cJSON_Delete(root);
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Expected enabled, valid, trim");
+    }
+    bool enabled = cJSON_IsTrue(e);
+    uint32_t generation = 0;
+    if (enabled) {
+        const cJSON *g = cJSON_GetObjectItemCaseSensitive(root, "generation");
+        if (!cJSON_IsNumber(g) || !isfinite(g->valuedouble) ||
+            g->valuedouble < 0.0 || g->valuedouble > UINT32_MAX ||
+            floor(g->valuedouble) != g->valuedouble) {
+            cJSON_Delete(root);
+            return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid LKA generation");
+        }
+        generation = (uint32_t)g->valuedouble;
+        gateway_snapshot_t snap;
+        gateway_state_snapshot(&snap);
+        if (!snap.ecu_online || !gateway_web_lka_generation(generation)) {
+            cJSON_Delete(root);
+            return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "LKA session unavailable");
+        }
+    }
+    bool valid = enabled && cJSON_IsTrue(v);
+    int trim = valid ? t->valueint : 0;
+    cJSON_Delete(root);
+
+    bool blocked, active;
+    int left, right;
+    portENTER_CRITICAL(&state_lock);
+    if (s_assist_forward_active && (!enabled || !valid ||
+        (uint32_t)((uint32_t)(esp_timer_get_time()/1000ULL) - s_assist_trim_ms) > 500U))
+        s_assist_blocked = true;
+    s_assist_enabled = enabled;
+    s_assist_generation = generation;
+    s_assist_valid = valid;
+    s_assist_trim = trim;
+    s_assist_trim_ms = (uint32_t)(esp_timer_get_time()/1000ULL);
+    blocked = s_assist_blocked;
+    active = s_assist_forward_active && !blocked;
+    left = g_last_manual_left;
+    right = g_last_manual_right;
+    portEXIT_CRITICAL(&state_lock);
+    /* No motor command or manual watchdog refresh in this endpoint. */
+    char reply[224];
+    snprintf(reply, sizeof(reply),
+        "{\"ok\":true,\"enabled\":%s,\"valid\":%s,\"trim\":%d,"
+        "\"blocked\":%s,\"active\":%s,\"cyd_cmd_left\":%d,\"cyd_cmd_right\":%d}",
+        enabled?"true":"false", valid?"true":"false", trim,
+        blocked?"true":"false", active?"true":"false", left, right);
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, reply);
+}
+
+esp_err_t gateway_http_start(void) {
+    if (server) return ESP_OK;
+    load_steer_trim();
+    httpd_config_t cfg=HTTPD_DEFAULT_CONFIG();
+    cfg.max_uri_handlers = 20;
+    cfg.stack_size=8192; cfg.max_open_sockets=7; cfg.lru_purge_enable=true;
+    cfg.recv_wait_timeout=4; cfg.send_wait_timeout=4;
+    esp_err_t err=httpd_start(&server,&cfg);
+    if (err != ESP_OK) return err;
+    httpd_uri_t get={.uri="/health",.method=HTTP_GET,.handler=health};
+    httpd_uri_t post={.uri="/api/server/status",.method=HTTP_POST,.handler=server_status};
+    httpd_uri_t alert_uri={.uri="/api/alert",.method=HTTP_POST,.handler=handle_alert_api};
+    httpd_uri_t root_page={.uri="/",.method=HTTP_GET,.handler=index_handler};
+    httpd_uri_t car_status={.uri="/api/car/status",.method=HTTP_GET,.handler=car_status_handler};
+    httpd_uri_t car_ctrl={.uri="/api/car/control",.method=HTTP_POST,.handler=car_control_handler};
+    httpd_uri_t lane_ctrl={.uri="/api/server/lane",.method=HTTP_POST,.handler=lane_control_handler};
+    httpd_uri_t get_status={.uri="/status",.method=HTTP_GET,.handler=status_handler};
+    httpd_uri_t post_status={.uri="/status",.method=HTTP_POST,.handler=status_handler};
+
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server,&get));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server,&post));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server,&alert_uri));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server,&root_page));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server,&car_status));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server,&car_ctrl));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server,&lane_ctrl));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server,&get_status));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server,&post_status));
+    extern esp_err_t voice_http_register(httpd_handle_t server);
+    esp_err_t voice_err=voice_http_register(server);
+    if(voice_err!=ESP_OK)ESP_LOGW(TAG,"Voice HTTP unavailable: %s",esp_err_to_name(voice_err));
+    httpd_uri_t u_assist = {.uri="/api/car/assist_trim", .method=HTTP_POST, .handler=assist_trim_post_handler};
+    esp_err_t assist_err = httpd_register_uri_handler(server, &u_assist);
+    if (assist_err != ESP_OK)
+        ESP_LOGE(TAG, "Murtaza assist HTTP registration failed: %s", esp_err_to_name(assist_err));
+    esp_err_t web_err=gateway_web_register(server);
+    if (web_err != ESP_OK) ESP_LOGW(TAG,"Web camera or signals unavailable: %s",esp_err_to_name(web_err));
+    ESP_LOGI(TAG,"CYD Web Dashboard + health service ready on port 80");
+    return ESP_OK;
+
+}
+
+void gateway_http_snapshot(gateway_http_status_t *out) {
+    if (!out) return;
+    portENTER_CRITICAL(&state_lock);
+    *out=state;
+    bool fresh=last_status_us && esp_timer_get_time()-last_status_us < 6000000;
+    portEXIT_CRITICAL(&state_lock);
+    if (!fresh || !gateway_wifi_connected()) {
+        out->server_online=false; out->camera_known=false; out->camera_online=false;
+        out->camera_fps = 0.0f;
+        out->status_http_code=0; out->heartbeat_http_code=0;
+    }
+}
+
+void gateway_auto_watchdog_check(void) {
+    bool expired;
+    portENTER_CRITICAL(&state_lock);
+    /* Read the clock after locking: HTTP may have just updated received_ms.
+       Reading it before locking can underflow unsigned elapsed time. */
+    uint32_t now=(uint32_t)(esp_timer_get_time()/1000ULL);
+    uint32_t reference=s_auto_has_command?s_lane_received_ms:s_auto_entered_ms;
+    uint32_t budget=s_auto_has_command?3000U:3000U;
+    expired=!s_mode_manual && (uint32_t)(now-reference)>budget;
+    portEXIT_CRITICAL(&state_lock);
+    if (expired) {
+        gateway_note_auto_fault(GW_AUTO_FAULT_WATCHDOG);
+        gateway_lane_command_invalidate();
+        set_var_is_mode_manual(true);
+        gateway_uart_send("MODE:MANUAL\nSTOP\n");
+    }
+}
+
+uint32_t gateway_auto_epoch_get(void) {
+    uint32_t epoch;portENTER_CRITICAL(&state_lock);epoch=s_auto_epoch;portEXIT_CRITICAL(&state_lock);return epoch;
+}
+
+/* Observation-only accessor, no actuator side effects. */
+bool gateway_voice_aeb_applied(void) {
+    bool active;
+    portENTER_CRITICAL(&state_lock);
+    active=s_mode_manual && strcmp(s_auto_stop_reason,"AEB_STOP")==0;
+    portEXIT_CRITICAL(&state_lock);
+    return active;
+}
+
+/* CYD_LKA_SESSION_V1 */
+
+/* CYD_COMBINED_ADAS_POLL_V1 */

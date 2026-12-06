@@ -1,0 +1,2 @@
+datetime,lane_enabled,yolo_enabled,yolo_limit_fps,preview_input_fps,lane_submitted,lane_displayed,lane_fps,lane_p95_ms,yolo_submitted,yolo_displayed,yolo_fps,yolo_p95_ms,camera_width,camera_height,yolo_device,yolo_model
+2026-12-04T17:54:46,True,False,10,29.8,298,292,29.2,63.0,0,0,0,,320,240,,

@@ -1,0 +1,3 @@
+PASS diagnostic GET JSON: maximum32-bit counters fit buffer, beep-only and completion exposed.
+PASS audio test endpoints: silence/single/sequence/beep, busy409, boolean beep-only selection.
+PASS actual voice HTTP handler: authentication, chunked body reads, test, range checking, observation sequence replay and unknown/motor action rejection.

@@ -1,0 +1,4 @@
+../Core/Src/uart_link.c:13:16:enqueue	64	static
+../Core/Src/uart_link.c:38:9:UartLink_Send	16	static
+../Core/Src/uart_link.c:39:9:UartLink_SendLine	16	static
+../Core/Src/uart_link.c:40:6:UartLink_TxIRQ	24	static

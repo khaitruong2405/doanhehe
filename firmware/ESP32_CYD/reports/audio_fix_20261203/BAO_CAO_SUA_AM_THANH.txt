@@ -1,0 +1,100 @@
+﻿SỬA ÂM THANH CYD VÀ BÍP DỰ PHÒNG — 03/12/2026
+
+KẾT QUẢ
+Build bản cuối thành công, ESP-IDF5.5.0, LVGL9.5.0 giữ nguyên. Không nạp firmware và không điều khiển động cơ.
+BIN trước 2530080 byte, sau 2534240 byte; app partition3145728 byte, còn 611488 byte.
+Build còn warning web_ok unused của main.c từ trước; không sửa HMI hoặc phần điều khiển để xử lý warning ngoài phạm vi.
+Backup trước sửa: D:\chat_lol\saoluu\cyd_audio_20261203_195059
+Đây là kiểm chứng mã nguồn/build/kiểm thử mô phỏng; CHƯA có kiểm tra âm thanh sau sửa trên CYD thật, đo oscilloscope, đo heap/stack runtime hoặc ghi âm tiếng rè. Không kết luận phần cứng đã hết rè.
+
+KIỂM TRA NGUỒN VÀ NGUYÊN NHÂN CỤ THỂ TRONG CODE
+Không có audio_player riêng đang được link; đường phát active nằm trong voice_manager.c và DAC Continuous của ESP-IDF5.5.0.
+Ở bản đọc trước sửa, fade25ms, gain quanh128 và continuous silence đã có. Cả BIN baseline cũng có chuỗi “DMA4x1024, fade25ms”; vì vậy không quy toàn bộ lỗi cho việc thiếu fade hoặc sai định dạng.
+Các lỗi xác định trong mã trước sửa:
+1.Nhánh ngắt câu ghi thẳng một khối128, dù comment gọi là ramp. Khi mẫu cuối khác128, có bước nhảy DC và có thể gây pop; lặp ngắt câu khiến pop lặp.
+2.write_dac_all chờ trong while không có deadline; loaded0+ESP_OK không tiến triển; khi loaded>0 thì lỗi đi kèm có thể bị bỏ qua. Không có chẩn đoán timeout/byte thực nạp.
+3.Bộ đếm played tăng sau khi nạp vào DMA, chưa xác nhận chuyển đổi xong. NVS/clip kế tiếp có thể bắt đầu khi đuôi DMA còn phát; chưa phân biệt dừng DMA chủ ý với underrun.
+4.Trạng thái false một frame lập tức xóa consumed, sau đó true có thể cho phát lại khi đủ debounce. Hàng đợi24 thông báo còn bị các event refresh mỗi100ms làm đầy, trong khi test request gửi không kiểm tra kết quả enqueue.
+5.Test single/sequence trước sửa bỏ qua ưu tiên safety trong khi phát; vòng im lặng/chuỗi thử không kiểm tra sự kiện ưu tiên.
+Đây là các cơ chế lỗi có thể kiểm chứng bằng code và native tests. Chưa có log/ghi âm thiết bị để gán chắc chắn tiếng “ộp” đang nghe cho riêng một nguyên nhân hoặc khẳng định ampli/nguồn tốt.
+
+PCM VÀ CẤU HÌNH
+16 file PCM còn nguyên, tổng803373 byte, đối chiếu từng byte với voice_assets.c và SHA256 manifest: khớp.
+Producer Edge TTS/FFmpeg, manifest và cấu hình DAC cùng dùng unsigned8-bit mono24000Hz. PCM raw không có header tự mô tả; xác nhận định dạng dựa chuỗi tạo dữ liệu/manifest/cấu hình và đặc điểm mẫu.
+Tất cả file có đầu/cuối128, mean khoảng128. Min toàn bộ 37, max 219; số mẫu chạm0/255: 0. Không có clipping số ở rail nên không giảm gain/re-encode bằng FFmpeg làm thay đổi16 câu không cần thiết. Analog clipping ở ampli chưa loại trừ.
+Có 7 file số mẫu lẻ. U8 lẻ là hợp lệ; bản mới tự pad đuôi bằng128 đến block1024, không đưa đuôi1 byte vào đường ghi ngắn của driver.
+CONFIG_DAC_DMA_AUTO_16BIT_ALIGN=y, CONFIG_SOC_DAC_DMA_16BIT_ALIGN=y giữ nguyên. Code có compile-time guard nếu auto-align tắt. Caller đưa U8 đúng một lần, driver tự mở rộng mỗi mẫu vào byte cao của slot16-bit; callback chia write_bytes cho2 để tính số mẫu U8 đã chuyển đổi.
+Không thấy nguồn active khác chiếm GPIO26/DAC2 hoặc ADC đọc chân đó. CONFIG_ADC_DISABLE_DAC_OUTPUT giữ nguyên, không có ADC26 active trong nguồn kiểm tra.
+
+ĐƯỜNG PHÁT MỚI
+DAC2 GPIO26, 24kHz, DMA6 descriptor x1024 byte =6144 byte DMA vật lý, chứa tối đa3072 mẫu U8 (~128ms). Task riêng stack6144, priority2; không đổi task UART, Wi-Fi, LVGL hoặc watchdog.
+Chỉ enable DAC một lần; không disable/re-enable giữa câu/ngắt câu. Khi khởi động dùng ramp một lần từ mức reset đến128 rồi chờ DMA hoàn tất. Số0 trong ramp khởi động là điểm đầu điện áp reset, KHÔNG phải im lặng PCM.
+Khi idle, DAC sync của IDF giữ điện áp mẫu cuối. Bản mới đưa đuôi128 rồi giữ128, bỏ vòng ghi im lặng DMA liên tục. Theo contract của driver, đây là dừng chủ ý, không phải underrun.
+Mỗi câu fade-in/out25ms (600 mẫu), thay đổi volume được làm mượt; công thức trên tín hiệu có dấu PCM-128, cộng128 sau xử lý. Ngắt câu có ramp thật từ mẫu cuối đã nạp về128 trong25ms, sau đó pad128.
+Caller ghi block1024 cố định; loaded thực được cộng trước khi xử lý lỗi, có kiểm tra count sai, ghi một phần, zero-progress và deadline250ms giữa các lần gọi. Timeout SDK20ms/lần; đây không phải cam kết hard-real-time250ms cho toàn bộ driver.
+on_convert_done ghi nhận số mẫu đã chuyển đổi, on_stop ghi dừng DMA. Chỉ tăng played sau khi completed_samples đạt submitted_samples. Có deadline drain; không chờ vô hạn. Callback không log, không xử lý PCM/Flash trong ISR.
+Lỗi kéo dài: cố gắng đưa128 có giới hạn một lần, park audio và ready:false; không tự reset DAC gây pop liên tục, không tác động hệ lái.
+NVS chỉ lưu sau khi clip đã drain, DAC giữ128. RAM động tăng do stack/DMA; cấp phát có kiểm tra, chưa đo minimum heap/high-water trên phần cứng.
+
+CHỐNG LẶP VÀ ƯU TIÊN
+Giữ TTL và thứ tự ưu tiên hiện có, thêm200ms false liên tục mới re-arm sự kiện âm thanh. Dropout100ms không xóa consumed để phát lại. Sự kiện đã mất không được bắt đầu mới trong giai đoạn clear; câu đang phát được grace tối đa200ms trước hủy/fade.
+Nguồn nhận diện và thuật toán ADAS không đổi. Thay đổi200ms chỉ thuộc chính sách thông báo âm thanh.
+Refresh trạng thái không đổ hàng trăm message vào queue test; policy vẫn là nguồn trạng thái chính. Queue test một yêu cầu, có busy409 rõ ràng. Safety mới có thể ngắt test single/sequence/silence/beep; không bypass ưu tiên.
+
+BÍP DỰ PHÒNG THEO YÊU CẦU BỔ SUNG
+Có chế độ beep_only lưu NVS, vẫn giữ nguyên16 câu giọng nói. Không tự suy ra loa đang rè vì phần mềm không có microphone/feedback âm thanh.
+Bíp hình sin1200Hz, amplitude tối đa±48 quanh128 trước volume, fade25ms. Thông báo thường1 nhịp180ms; cảnh báo ưu tiên>=80 có3 nhịp150ms, cách100ms, tổng650ms.
+Mute, volume, nhóm thông báo, sự kiện và ưu tiên vẫn được tôn trọng. Bật xi-nhan hoặc PWM không tạo sự kiện mới.
+Bíp dùng cùng DAC/loa; nếu cả128 im lặng vẫn bị pop thì việc đổi sang bíp không chứng minh đã sửa được lỗi điện/driver. Khi DAC bị park do lỗi, không tự dùng bíp để che lỗi.
+Nút thử trên HMI không đổi giao diện; khi beep_only bật nó thử bíp, nếu tắt thì thử giọng nói. Các lệnh Single/Sequence trong script là thử giọng riêng có chủ đích để so sánh.
+
+CÁCH THỬ SAU KHI ĐƯỢC XÁC NHẬN NẠP
+Chưa chạy bất cứ POST test/output nào lên CYD trong lần này.
+Nạp bản mới chỉ sau khi người dùng xác nhận cổng:
+& D:\chat_lol\firmware\ESP32_CYD\flash_cyd.ps1 -Port COM10 -Confirmed
+Sau nạp, đặt loa20–30% trong SETTING hiện có, kiểm tra ready:true. Đổi IP theo thiết bị thực nếu cần.
+Chỉ đọc trạng thái:
+& D:\chat_lol\firmware\ESP32_CYD\scripts\voice_diagnostics.ps1 -CydIP 192.168.1.196 -Mode Status
+Thử128 im lặng2.005s (cảnh báo safety mới vẫn có quyền ngắt):
+& D:\chat_lol\firmware\ESP32_CYD\scripts\voice_diagnostics.ps1 -Mode Silence
+Thử một bíp:
+& D:\chat_lol\firmware\ESP32_CYD\scripts\voice_diagnostics.ps1 -Mode Beep
+Thử một câu / bốn câu liên tiếp:
+& D:\chat_lol\firmware\ESP32_CYD\scripts\voice_diagnostics.ps1 -Mode Single
+& D:\chat_lol\firmware\ESP32_CYD\scripts\voice_diagnostics.ps1 -Mode Sequence
+Chỉ bíp các sự kiện từ nay, lưu NVS:
+& D:\chat_lol\firmware\ESP32_CYD\scripts\voice_diagnostics.ps1 -Mode BeepOnly
+Chuyển lại giọng nói:
+& D:\chat_lol\firmware\ESP32_CYD\scripts\voice_diagnostics.ps1 -Mode Speech
+Script đọc khóa pairing từ cấu hình hiện có, không in khóa; chỉ gọi /api/voice, không có endpoint PWM/đèn/động cơ.
+Không chạy nhiều test cùng lúc; busy/mute/not-ready trả409. Chờ test_completed tăng hoặc log Diagnostic complete rồi thử tiếp.
+
+ĐỌC CHẨN ĐOÁN
+Sau khi xong: completed_samples bằng submitted_samples, ready:true; errors/drain_timeouts/dma_underruns không tăng. dma_stops tăng ở cuối câu/idle là bình thường.
+write_timeouts/partial_writes phải đọc cùng loaded và kết quả drain: timeout tạm thời không đồng nghĩa mất mẫu nếu retry đầy đủ. zero_writes liên tục hoặc ready:false cần xem log, không tắt watchdog để thử.
+Nếu im lặng128 vẫn “ộp” mà counters không đổi và không có Start event trong log: cần kiểm tra nguồn chung, mass, ampli/loa/coupling hoặc đo GPIO26. Chưa thay đổi phần cứng hoặc khẳng định lỗi phần cứng.
+Nếu chỉ câu dài bị ngắt: đối chiếu log Start/End cancelled, last_event, interrupted và dma_underruns để phân biệt event đổi với thiếu DMA.
+
+KIỂM THỬ PHẦN MỀM ĐÃ ĐẠT
+PASS beep: 1200Hz centered sine, bounded80..176, 25ms envelopes, silence gaps/tail, mute.
+PASS PCM: DC128 at all volumes, signed-centered gain, 25ms fades, odd-tail padding, cancellation ramp, mute.
+PASS policy: stable dedup, 100ms dropout no replay, 200ms clear re-arm, AEB priority, TTL/category/mute/timer wrap.
+
+PASS real write/drain: partial-timeout accounting, zero-progress deadline, partial fatal error, invalid count, conversion completion, drain timeout, counter wrap.
+
+PASS diagnostic GET JSON: maximum32-bit counters fit buffer, beep-only and completion exposed.
+PASS audio test endpoints: silence/single/sequence/beep, busy409, boolean beep-only selection.
+PASS actual voice HTTP handler: authentication, chunked body reads, test, range checking, observation sequence replay and unknown/motor action rejection.
+
+So sánh SHA256 94 file nguồn/cấu hình bảo vệ: không thay đổi, gồm điều khiển, UART, watchdog, radar, web/HMI, firmware STM32/camera và sdkconfig. Chỉ thêm nguồn audio_pcm vào CMake.
+
+FILE TẠO/CHỈNH SỬA
+D:\chat_lol\firmware\ESP32_CYD\main\voice_manager.c
+D:\chat_lol\firmware\ESP32_CYD\main\voice_manager.h
+D:\chat_lol\firmware\ESP32_CYD\main\voice_policy.c
+D:\chat_lol\firmware\ESP32_CYD\main\voice_policy.h
+D:\chat_lol\firmware\ESP32_CYD\main\voice_http.c
+D:\chat_lol\firmware\ESP32_CYD\main\audio_pcm.c
+D:\chat_lol\firmware\ESP32_CYD\main\audio_pcm.h
+D:\chat_lol\firmware\ESP32_CYD\main\CMakeLists.txt
+D:\chat_lol\firmware\ESP32_CYD\scripts\voice_diagnostics.ps1

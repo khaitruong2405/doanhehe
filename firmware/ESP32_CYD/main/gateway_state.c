@@ -1,0 +1,135 @@
+#include "gateway_state.h"
+#include <string.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/portmacro.h"
+#include "esp_timer.h"
+
+static portMUX_TYPE state_lock = portMUX_INITIALIZER_UNLOCKED;
+static gateway_snapshot_t state;
+static int s_override_alert_id = 0;
+static uint32_t s_override_alert_expire_ms = 0;
+static uint32_t now_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000ULL); }
+
+void gateway_state_set_alert(int alert_id, uint32_t hold_ms) {
+    portENTER_CRITICAL(&state_lock);
+    s_override_alert_id = alert_id;
+    s_override_alert_expire_ms = now_ms() + hold_ms;
+    portEXIT_CRITICAL(&state_lock);
+}
+
+int gateway_state_get_active_alert(void) {
+    int id = 0;
+    portENTER_CRITICAL(&state_lock);
+    if (s_override_alert_id > 0 && now_ms() < s_override_alert_expire_ms) {
+        id = s_override_alert_id;
+    } else {
+        s_override_alert_id = 0;
+    }
+    portEXIT_CRITICAL(&state_lock);
+    return id;
+}
+
+void gateway_state_init(void) {
+    portENTER_CRITICAL(&state_lock);
+    memset(&state, 0, sizeof(state));
+    state.dist_fl = state.dist_fr = state.dist_fc = 999;
+    state.distance_cm = state.rear_distance_cm = 999;
+    portEXIT_CRITICAL(&state_lock);
+}
+
+void gateway_state_note_tx(void) {
+    portENTER_CRITICAL(&state_lock);
+    state.tx_frames++;
+    portEXIT_CRITICAL(&state_lock);
+}
+
+void gateway_state_on_line(const char *line) {
+    if (!line || !*line) return;
+    int distance = -1;
+    int fl = -1, fr = -1, fc = -1;
+    int alert_num = -1;
+
+    portENTER_CRITICAL(&state_lock);
+    state.rx_frames++;
+
+    if (strcmp(line, "HB:L151") == 0 || strcmp(line, "ACK:F103") == 0 || strncmp(line, "DIST:", 5) == 0 || strncmp(line, "RADAR:", 6) == 0) {
+        state.last_heartbeat_ms = now_ms();
+    }
+
+    if (sscanf(line, "ALERT:%d", &alert_num) == 1 && alert_num >= 1 && alert_num <= 8) {
+        s_override_alert_id = alert_num;
+        s_override_alert_expire_ms = now_ms() + 2500;
+    } else if (strcmp(line, "LANE:LEFT") == 0 || strcmp(line, "LANE:L") == 0) {
+        s_override_alert_id = 6; // Canh bao lech lan trai
+        s_override_alert_expire_ms = now_ms() + 2500;
+    } else if (strcmp(line, "LANE:RIGHT") == 0 || strcmp(line, "LANE:R") == 0) {
+        s_override_alert_id = 7; // Canh bao lech lan phai
+        s_override_alert_expire_ms = now_ms() + 2500;
+    } else if (strcmp(line, "LANE:OK") == 0 || strcmp(line, "ALERT:CLEAR") == 0) {
+        s_override_alert_id = 1;
+        s_override_alert_expire_ms = now_ms() + 1000;
+    } else if (sscanf(line, "DIST:%d", &distance) == 1) {
+        state.radar_clear = distance == 401;
+        if (distance >= 0 && distance <= 400) {
+            state.distance_cm = distance;
+            state.distance_valid = true;
+        } else {
+            state.distance_cm = 999;
+            state.distance_valid = false;
+        }
+    } else if (sscanf(line, "RADAR:%d,%d,%d", &fl, &fr, &fc) == 3) {
+        /* Wire order: left PB15/PA8, right PB10/PB11, center PB6/PB7. */
+        state.dist_fl = fl;
+        state.dist_fr = fr;
+        state.dist_fc = fc;
+        // Giá trị hợp lệ: từ 2cm đến 400cm, hoặc 401/999 là không có vật cản (clear)
+        bool complete = (fl >= 2 && fl <= 401) || fl == 999;
+        complete = complete && ((fr >= 2 && fr <= 401) || fr == 999);
+        complete = complete && ((fc >= 2 && fc <= 401) || fc == 999);
+
+        int min_obj = 999;
+        if (fl >= 2 && fl <= 400 && fl < min_obj) min_obj = fl;
+        if (fr >= 2 && fr <= 400 && fr < min_obj) min_obj = fr;
+        if (fc >= 2 && fc <= 400 && fc < min_obj) min_obj = fc;
+
+        if (min_obj <= 400) {
+            state.distance_valid = true;
+            state.distance_cm = min_obj;
+            state.radar_clear = false;
+        } else {
+            state.distance_valid = true;
+            state.distance_cm = 401;
+            state.radar_clear = true;
+        }
+        state.rear_distance_cm = 999;
+        state.rear_valid = false;
+        state.rear_alert = false;
+    } else if (strcmp(line, "MOTOR:RUN") == 0 || strcmp(line, "MOTOR:STOP") == 0) {
+        state.motor_running = strcmp(line, "MOTOR:RUN") == 0;
+        state.motor_valid = true;
+    } else if (strcmp(line, "BRAKE:ON") == 0 || strcmp(line, "BRAKE:OFF") == 0) {
+        state.brake_active = strcmp(line, "BRAKE:ON") == 0;
+        state.brake_valid = true;
+    } else if (strcmp(line, "HB:L151") != 0 && strcmp(line, "ACK:F103") != 0 && strncmp(line, "DIST:", 5) != 0 && strncmp(line, "RADAR:", 6) != 0) {
+        state.invalid_frames++;
+    }
+    portEXIT_CRITICAL(&state_lock);
+}
+
+void gateway_state_snapshot(gateway_snapshot_t *out) {
+    if (!out) return;
+    portENTER_CRITICAL(&state_lock);
+    *out = state;
+    portEXIT_CRITICAL(&state_lock);
+    out->ecu_online = out->last_heartbeat_ms != 0 && (uint32_t)(now_ms() - out->last_heartbeat_ms) <= 3000U;
+    if (!out->ecu_online) {
+        out->radar_clear=false;
+        out->distance_valid = false;
+        out->rear_valid = false;
+        out->rear_alert = false;
+        out->motor_valid = false;
+        out->brake_valid = false;
+    }
+}

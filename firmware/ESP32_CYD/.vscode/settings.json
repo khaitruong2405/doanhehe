@@ -1,0 +1,21 @@
+{
+  "idf.currentSetup": "C:/Users/dat1l/.platformio/packages/framework-espidf",
+  "idf.eimIdfJsonPath": "D:/chat_lol/firmware/ESP32_CYD/.vscode/esp-idf-setups.json",
+  "idf.buildPath": "D:/chat_lol/firmware/ESP32_CYD/build_watchdog_fix",
+  "idf.adapterTargetName": "esp32",
+  "idf.customExtraVars": {
+    "IDF_COMPONENT_MANAGER": "0"
+  },
+  "C_Cpp.default.compileCommands": "D:/chat_lol/firmware/ESP32_CYD/build_watchdog_fix/compile_commands.json",
+  "terminal.integrated.profiles.windows": {
+    "ADAS ESP-IDF 5.5": {
+      "path": "powershell.exe",
+      "args": [
+        "-NoExit",
+        "-Command",
+        ". 'D:/chat_lol/firmware/ESP32_CYD/scripts/activate.ps1'"
+      ]
+    }
+  },
+  "terminal.integrated.defaultProfile.windows": "ADAS ESP-IDF 5.5"
+}

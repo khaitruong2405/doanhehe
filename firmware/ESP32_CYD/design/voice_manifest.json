@@ -1,0 +1,10 @@
+{
+  "source": "D:\\1.do_an\\THUNG_RAC_LUU_TRU\\scratch\\eez-link-repair\\esp32cyd.layout-fixed.eez-project",
+  "target": "design/esp32cyd.voice.eez-project",
+  "native_binding": "voice_hmi_init: no-op",
+  "notes": "Voice/speaker controls removed from EEZ and firmware. Warning beeps only; no speech assets linked.",
+  "removed_root_controls": [
+    "voice_open",
+    "voice_panel"
+  ]
+}

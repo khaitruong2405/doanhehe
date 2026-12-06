@@ -1,0 +1,1 @@
+Restored main/gateway_index_html.h and main/gateway_http.c exactly from cyd_web_20261203_193352. Removed gateway_web.c from build. Preserved current warning-beep audio and EEZ. Build successful; not flashed. Backup: D:\chat_lol\saoluu\before_restore_web_20261203_204227

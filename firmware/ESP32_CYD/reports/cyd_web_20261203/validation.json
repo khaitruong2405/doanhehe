@@ -1,0 +1,27 @@
+{
+  "build": "success",
+  "idf": "5.5.0",
+  "binary_bytes": 2530080,
+  "partition_free_bytes": 615648,
+  "sha256": "a611cd27951d79397ea9f684eb9b48d4bda76631baa92cf3687b007ab9550e5d",
+  "browser_checks_passed": 26,
+  "physical_motion_tested": false,
+  "flashed": false,
+  "camera_sta_capture_test": {
+    "http": 200,
+    "content_type": "image/jpeg",
+    "content_length": "7671",
+    "bytes": 7671,
+    "jpeg": true,
+    "within_proxy_limit": true
+  },
+  "camera_simultaneous_tool_stream_supported": false,
+  "changed_files": [
+    "main/gateway_index_html.h",
+    "main/gateway_http.c",
+    "main/CMakeLists.txt",
+    "main/gateway_web.c",
+    "include/gateway_web.h"
+  ],
+  "backup": "D:\\chat_lol\\saoluu\\cyd_web_20261203_193352"
+}

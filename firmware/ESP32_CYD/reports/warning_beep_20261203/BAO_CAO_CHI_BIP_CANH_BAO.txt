@@ -1,0 +1,43 @@
+﻿CYD — BỎ GIAO DIỆN LOA/GIỌNG NÓI, CHỈ BÍP CẢNH BÁO
+
+Đã bỏ nút Loa và toàn bộ trang cài đặt âm thanh khỏi native HMI; voice_hmi_init giữ hàm tương thích nhưng không tạo control. Đã xóa voice_open/voice_panel và các control con trong design/esp32cyd.voice.eez-project. Các phần SETTINGS khác không đổi. Không có control voice được tạo trong generated screens.c hiện tại.
+
+Chỉ các sự kiện sau được tạo bíp: FCW, AEB, LDW trái/phải, mất làn, mất camera sau khi từng online, mất ECU sau khi từng online. Nguồn sự kiện và điều kiện ADAS hiện hữu không đổi.
+Không bíp khi khởi động, đổi AUTO/MANUAL, dự đoán rẽ, rẽ, hiệu chỉnh LKA hoặc dừng bình thường. Không coi PWM hoặc xi-nhan là cảnh báo.
+Bíp1200Hz có fade25ms; cảnh báo ưu tiên>=80 ba nhịp, mất làn một nhịp. Giữ chống lặp/TTL/ưu tiên. Mặc định bíp25% và bật; dùng namespace NVS adas_beep riêng để không bị setting giọng nói cũ đang mute làm mất cảnh báo mới.
+Chỉ bật DAC khi thật sự có bíp chờ phát hoặc lệnh thử âm thanh có chủ đích. Hết bíp thì ramp xuống, disable DAC và giữ GPIO26 LOW; không giữ DAC128 liên tục khi không có cảnh báo. Tắt DAC không tắt nguồn ampli; chưa xác định chân shutdown ampli.
+
+Đã bỏ player giọng nói khỏi mã chạy và bỏ voice_assets.c khỏi danh sách build.16 file PCM/MP3 và mã assets vẫn giữ trên đĩa/backup để khôi phục, không nhúng vào firmware này. Không tạo lại TTS hoặc xóa file dữ liệu gốc.
+ESP-IDF5.5.0/LVGL9.5.0 giữ nguyên. Không sửa thuật toán lái, PWM, UART, watchdog, radar, STM32/camera, Tool01/02 hoặc web điều khiển.
+
+Build thành công. BIN 1728416 byte, app partition còn 1417312 byte. Còn warning web_ok unused cũ ở main.c. Chưa nạp firmware, chưa nghe thử trên thiết bị; không khẳng định loa đã hết rè.
+Backup: D:\chat_lol\saoluu\cyd_warning_beep_20261203_202808
+
+Kiểm thử:
+PASS EEZ/native voice UI removal, no speech assets/player in build, warning-driven power, no boot event, protected actuator/web/config hashes unchanged.
+
+PASS beep: 1200Hz centered sine, bounded80..176, 25ms envelopes, silence gaps/tail, mute.
+PASS warning-only allow-list: no boot, mode, turn prediction/actual turn, LKA adjustment or normal stop sounds.
+PASS PCM: DC128 at all volumes, signed-centered gain, 25ms fades, odd-tail padding, cancellation ramp, mute.
+PASS policy: stable dedup, 100ms dropout no replay, 200ms clear re-arm, AEB priority, TTL/category/mute/timer wrap.
+
+
+File sửa:
+main/voice_manager.c
+main/voice_hmi.c
+main/voice_policy.c/.h
+main/voice_http.c
+main/CMakeLists.txt
+design/esp32cyd.voice.eez-project
+design/voice_manifest.json
+scripts/voice_diagnostics.ps1
+
+Nạp sau khi người dùng xác nhận đúng cổng:
+& D:\chat_lol\firmware\ESP32_CYD\flash_cyd.ps1 -Port COM10 -Confirmed
+Sau nạp, kiểm tra không còn nút Loa. Khi không có cảnh báo, GET /api/voice phải báo beep_only=true, dac_enabled=false, gpio_low=true sau khi hoàn tất ramp. Không có câu nói lúc boot.
+Nếu muốn thử bíp có chủ đích sau khi nạp:
+& D:\chat_lol\firmware\ESP32_CYD\scripts\voice_diagnostics.ps1 -Mode Beep
+Đọc trạng thái không phát âm thanh:
+& D:\chat_lol\firmware\ESP32_CYD\scripts\voice_diagnostics.ps1 -Mode Status
+Lệnh chẩn đoán chỉ gọi /api/voice, không gửi PWM hoặc điều khiển xe. Chưa chạy POST thử trên CYD trong lần này.
+Nếu vẫn rè lúc không có cảnh báo và DAC OFF/GPIO LOW đã xác nhận, cần kiểm tra tiếp nguồn/mass/ampli. Phần mềm chưa đo được hoặc loại trừ các nguồn nhiễu đó.

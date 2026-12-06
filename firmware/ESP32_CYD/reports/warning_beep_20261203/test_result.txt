@@ -1,0 +1,4 @@
+PASS beep: 1200Hz centered sine, bounded80..176, 25ms envelopes, silence gaps/tail, mute.
+PASS warning-only allow-list: no boot, mode, turn prediction/actual turn, LKA adjustment or normal stop sounds.
+PASS PCM: DC128 at all volumes, signed-centered gain, 25ms fades, odd-tail padding, cancellation ramp, mute.
+PASS policy: stable dedup, 100ms dropout no replay, 200ms clear re-arm, AEB priority, TTL/category/mute/timer wrap.

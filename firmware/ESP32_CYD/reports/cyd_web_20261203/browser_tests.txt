@@ -1,0 +1,26 @@
+PASS · Giữ Tiến + Phải: payload dir1, steer1
+PASS · Nhả Phải: vẫn Tiến, xóa riêng hướng rẽ
+PASS · Nhả Tiến: gửi STOP dù đang giữ Phải
+PASS · Giữ Lùi + Trái: dir2, steer-1
+PASS · Hủy chạm: STOP toàn bộ
+PASS · Nút Dừng: STOP
+PASS · Giữ Tiến và Lùi xung đột: STOP, xóa toàn bộ
+PASS · Mất focus/chuyển ứng dụng: STOP
+PASS · pagehide: STOP
+PASS · offline: STOP
+PASS · Ẩn tab: STOP
+PASS · Đèn L: đúng route và payload
+PASS · Không giả đèn sáng khi chưa có feedback
+PASS · Đèn H: đúng route và payload
+PASS · Không giả đèn sáng khi chưa có feedback
+PASS · Đèn R: đúng route và payload
+PASS · Không giả đèn sáng khi chưa có feedback
+PASS · Nhấn lại đèn: gửi O tắt
+PASS · Mất ECU trong khi giữ ga: STOP
+PASS · Mất ECU: khóa các nút lái
+PASS · Mất camera: hiện thông báo thật
+PASS · Kết nối lại: không tự chạy lại
+PASS · Vừa một màn hình 844×390
+PASS · Tất cả nút trong viewport 844×390
+PASS · Vừa một màn hình 740×360
+PASS · Tất cả nút trong viewport 740×360

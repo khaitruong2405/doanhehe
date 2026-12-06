@@ -1,0 +1,8 @@
+{
+  "top_w": 70,
+  "top_y": 74,
+  "bot_w": 81,
+  "bot_y": 100,
+  "white_thr": 120,
+  "ema_alpha": 0.15
+}

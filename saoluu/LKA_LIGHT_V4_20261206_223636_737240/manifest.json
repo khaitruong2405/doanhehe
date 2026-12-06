@@ -1,0 +1,18 @@
+{
+  "root": "D:\\chat_lol",
+  "files": [
+    "1_bat_tool/adas_core/service.py",
+    "1_bat_tool/adas_core/cyd_scheduler.py",
+    "1_bat_tool/adas_core/feed.py",
+    "1_bat_tool/adas_core/client.py",
+    "1_bat_tool/hieu_chinh_va_day_lai/hinh_anh/scanline_shared.py"
+  ],
+  "created": [],
+  "installed": {
+    "1_bat_tool/adas_core/service.py": "8449e15beb932ded06775b22fee4ea75c3adad9442670038ab28c6a3176d20a9",
+    "1_bat_tool/adas_core/cyd_scheduler.py": "b37408e5cfbaec586cdda4bf32d42e4b8f8fe65ec7b7405e4d804aef1a55ced4",
+    "1_bat_tool/adas_core/feed.py": "beacc58f36cd34692bf6e42241640a1294a606b02db89fe092d579c8dc6dc209",
+    "1_bat_tool/adas_core/client.py": "599d6abee3831368d143313ce3bf3360914fec5a258bbc82ecbe7a0801d628b4",
+    "1_bat_tool/hieu_chinh_va_day_lai/hinh_anh/scanline_shared.py": "532d4412bddaea09538e3d7446fd47aa7918635101f18d24ad89c9716ef0190f"
+  }
+}

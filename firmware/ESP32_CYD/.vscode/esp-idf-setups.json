@@ -1,0 +1,15 @@
+{
+  "version": "3.0",
+  "gitPath": "C:\\Users\\dat1l\\AppData\\Local\\GitHubDesktop\\app-3.5.8\\resources\\app\\git\\cmd\\git.EXE",
+  "idfInstalled": [
+    {
+      "id": "adas-existing-idf-550",
+      "version": "5.5.0",
+      "path": "C:/Users/dat1l/.platformio/packages/framework-espidf",
+      "idfToolsPath": "D:/chat_lol/firmware/ESP_S3_CAMERA/.tools",
+      "python": "D:/chat_lol/firmware/ESP_S3_CAMERA/.tools/python_env/idf5.5_py3.11_env/Scripts/python.exe",
+      "activationScript": "D:/chat_lol/firmware/ESP32_CYD/scripts/activate.ps1",
+      "status": "finished"
+    }
+  ]
+}

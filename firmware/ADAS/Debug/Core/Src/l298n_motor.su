@@ -1,0 +1,3 @@
+../Core/Src/l298n_motor.c:3:6:L298N_Stop	16	static
+../Core/Src/l298n_motor.c:12:19:L298N_Init	24	static
+../Core/Src/l298n_motor.c:26:6:L298N_SetSpeed	24	static

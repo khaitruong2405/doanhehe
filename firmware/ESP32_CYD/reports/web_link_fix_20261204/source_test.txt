@@ -1,0 +1,1 @@
+PASS original motor/watchdog/Blynk mixer and web drive/STOP handlers unchanged; HTML layout unchanged; protected source/config hashes match.

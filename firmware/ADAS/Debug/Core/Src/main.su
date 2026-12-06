@@ -1,0 +1,14 @@
+../Core/Inc/radar_filter.h:17:23:RadarRearAlarm	16	static
+../Core/Src/main.c:162:13:DWT_Init	4	static
+../Core/Src/main.c:172:17:get_filtered_distance	16	static
+../Core/Src/main.c:184:13:Update_Traffic_Lights	16	static
+../Core/Src/main.c:226:13:Process_Turn_Signals	16	static
+../Core/Src/main.c:303:13:Report_Turn_Lamps	104	static
+../Core/Src/main.c:331:13:ADAS_SelfTest	24	static
+../Core/Src/main.c:395:5:main	32	static
+../Core/Src/main.c:596:6:SystemClock_Config	72	static
+../Core/Src/main.c:671:13:MX_USART2_UART_Init	8	static
+../Core/Src/main.c:687:13:UART2_SendString	16	static
+../Core/Src/main.c:692:13:MX_TIM2_Init	32	static
+../Core/Src/main.c:778:13:MX_GPIO_Init	40	static
+../Core/Src/main.c:898:6:Error_Handler	8	static

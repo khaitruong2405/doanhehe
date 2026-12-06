@@ -1,0 +1,10 @@
+{
+  "saved": 552,
+  "submitted": 552,
+  "queue_dropped": 0,
+  "unsaved": 0,
+  "error": "",
+  "cyd_note": "GET /api/car/status only; commands are not measured motor PWM",
+  "cyd_samples": 225,
+  "cyd_errors": 1
+}

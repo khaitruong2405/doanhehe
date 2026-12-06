@@ -1,0 +1,118 @@
+﻿WEB ĐIỀU KHIỂN CYD — 03/12/2026
+
+KẾT QUẢ
+Đã sửa firmware để trang gốc GET / hiển thị giao diện điều khiển tay theo mẫu, nền tối, không có AUTO, dùng hoàn toàn tài nguyên nhúng offline.
+Đã kiểm tra preview bằng Chrome ở đúng 844×390 và 740×360; 26 kiểm tra mô phỏng đạt. HTML preview được so sánh bằng nội dung với HTML nhúng trong firmware: trùng khớp.
+Đã build thành công bằng ESP-IDF5.5.0 hiện có, LVGL9.5.0 giữ nguyên. BIN 2530080 byte; app partition3145728 byte; còn 615648 byte.
+Build không có lỗi; còn warning web_ok unused ở main.c đã có từ trước. Không sửa phần HMI để xử lý warning ngoài phạm vi.
+KHÔNG NẠP FIRMWARE. KHÔNG GỬI LỆNH ĐỘNG CƠ HOẶC ĐÈN TỚI XE THẬT.
+
+GIAO THỨC ĐÃ ĐỌC VÀ GIỮ LẠI
+GET /: trang web firmware. GET /api/car/status: dữ liệu trạng thái hiện hữu; thêm object web chứa metadata cho trang mới.
+POST /api/car/control: giữ nguyên handler, payload {mode:0,speed:25,dir:1,steer:1,stop:0,id:...}. dir1 tiến, dir2 lùi; steer-1 trái, +1 phải; STOP {mode:0,speed:0,dir:0,steer:0,stop:1,id:...}.
+UART2 GPIO22 TX/GPIO27 RX, 115200 8N1 giữ nguyên. CYD mixer hiện hữu phát ADAS:ON, MODE:MANUAL, M:left,right; STOP phát MODE:MANUAL và STOP. Không thay quy ước âm/dương PWM hoặc đảo hướng.
+Đã đọc Motor_OnLine trong motor_control.c và parser USART2 trong stm32f1xx_it.c: xi-nhan nhận L/R/H/O, độc lập lệnh M và chịu trạng thái adas_active trên F103. Không có UART phản hồi trạng thái đèn hoặc xác nhận hướng rẽ thực.
+Thêm POST /api/car/signal {signal:"L"/"R"/"H"/"O"} để chuyển đúng ký tự UART cũ. Chỉ nhận một ký tự hợp lệ, ECU online; trả sent:true, confirmed:false. Không gửi chế độ, PWM hay STOP khi bấm đèn.
+Web không coi ACK:F103 là xác nhận đèn. signal_feedback và turn_feedback hiện null; nút chỉ viền nét đứt “Đã gửi · chưa xác nhận”, không giả đèn bật. Bấm lại cùng lựa chọn gửi O.
+
+ĐIỀU KHIỂN CHẠM
+Map riêng từng pointerId, touch-action:none và pointer capture. Giữ Tiến/Lùi đồng thời Trái/Phải. Nhả hướng chỉ xóa hướng tương ứng; nhả Tiến/Lùi gửi STOP. Hủy chạm/lost capture, Dừng, blur, pagehide, hidden tab, offline, mất ECU hoặc lỗi gửi: xóa thao tác giữ và yêu cầu STOP khi còn kết nối.
+Giữ đồng thời Tiến và Lùi bị chặn bằng STOP, xóa cả hai. Trái/Phải riêng khi không giữ ga không tự làm xe tiến.
+Heartbeat lệnh120ms, timeout lệnh300ms; số id tăng theo cơ chế hiện hành. STOP dùng fetch keepalive, hủy yêu cầu cũ ở trình duyệt; bộ lọc ID trên CYD và watchdog500ms hiện hữu giữ nguyên làm dự phòng. Khi mất mạng tuyệt đối không cam kết STOP truyền tới được; watchdog là dự phòng.
+Kết nối lại không tự chạy tiếp; phải chạm lại. Giới hạn PWM cũ trên firmware không đổi. Web cung cấp các mức15/25/35/45%; đổi mức khi đang giữ ga cũng STOP.
+Hiển thị “Đang gửi lệnh rẽ ...” chỉ theo lệnh MANUAL/CYD_JOYSTICK còn mới, không đánh đồng với xi-nhan hoặc xác nhận cơ khí. Chưa có feedback thật để khẳng định xe đã rẽ.
+
+VIDEO VÀ MẠNG — KIỂM TRA RIÊNG
+CYD vẫn giữ APSTA và SoftAP esp32_control hiện hữu. Không thay SSID, mật khẩu, cấu hình Wi-Fi hoặc mở NAT.
+Điện thoại trong AP của CYD không tự có đường tới camera ở mạng STA. Thêm HTTP server/task riêng cổng82, ctrl_port32771 (không trùng HTTPS32770), GET /capture chuyển ảnh từ camera qua CYD. Không dùng main HTTP server để chờ camera; không cấp phát cả ảnh trong RAM CYD.
+Mỗi lần dùng buffer1024 byte, upstream timeout500ms, deadline tổng2s, giới hạn128KiB. Camera phản hồi200 và JPEG mới thì hiển thị; ảnh quá1.6s bị ẩn. Trang lấy ảnh tuần tự tối đa khoảng4 lần/giây, không cam kết FPS thực trên thiết bị.
+POST /api/camera/source {ip:"192.168.1.62"} lưu IP bằng NVS. Nút Nguồn camera nhập IPv4 nội bộ, có thể để trống để tắt. Không đoán IP mặc định và không dùng URL tùy ý. Validator C thực đã test private IP, canonical, loại public/loopback/metadata, hậu tố, octet ngoài giới hạn.
+Kiểm tra chỉ đọc thực tế từ laptop:
+[
+  {
+    "url": "http://192.168.4.1/health",
+    "reachable": false,
+    "reason": "URLError"
+  },
+  {
+    "url": "http://192.168.1.196/health",
+    "http": 200,
+    "reachable": true
+  },
+  {
+    "url": "http://192.168.1.62/health",
+    "http": 200,
+    "reachable": true
+  }
+]
+Kiểm tra một ảnh thật /capture:
+{
+  "http": 200,
+  "content_type": "image/jpeg",
+  "content_length": "7671",
+  "bytes": 7671,
+  "jpeg": true,
+  "within_proxy_limit": true
+}
+Điều này xác nhận camera/CYD truy cập được trên mạng STA của laptop, KHÔNG chứng minh điện thoại trong AP đã xem được proxy mới. Proxy mới chưa nạp nên chưa test end-to-end trên thiết bị. Địa chỉ192.168.4.1 không truy cập được từ kết nối laptop hiện tại.
+
+GIỚI HẠN VIDEO QUAN TRỌNG
+Firmware camera hiện hữu chỉ cho một upstream MJPEG /stream trên cổng81. Khi Tool01/02 giữ stream, /capture trả lỗi “Stream active; camera busy”. Đã đọc trực tiếp điều kiện này trong camera_http.c.
+Web mới nhận diện phản hồi busy và hiện “Camera đang bận”, không giành stream hoặc giả ảnh trực tiếp. Vì Tool01/02 nằm ngoài phạm vi, lần này không thay chúng và không sửa firmware camera. Do đó xem web đồng thời Tool02 còn bị giới hạn bởi camera hiện tại; muốn đồng thời cần thêm nguồn chia sẻ ảnh hoặc cache frame ở camera trong một thay đổi riêng. Không tuyên bố tính năng đồng thời này đã hoàn tất.
+Không cấu hình IP: “Chưa cấu hình nguồn camera”. Không nhận ảnh: “Camera mất kết nối”. Không tạo được proxy do tài nguyên: “Camera chưa sẵn sàng”. Camera_busy được phân biệt với mất kết nối. Nguồn IP phải cùng mạng có thể truy cập từ STA của CYD hoặc là camera đã nối AP CYD.
+
+CẢNH BÁO VÀ GIỌNG NÓI
+Thanh dưới video hiển thị một cảnh báo ưu tiên: AEB thật > ECU offline > cảnh báo gần > LDW > vật cản. Dùng alert_id hiện hữu và khoảng cách thật, không thêm AI/thuật toán nhận diện mới.
+API hiện chưa có nhãn người/ô tô. Không hiển thị “Có người/ô tô” giả. Nếu bổ sung nguồn nhãn sau này cần nối dữ liệu đã xác nhận và tuổi dữ liệu.
+Không sửa Voice Manager. FCW/AEB/LDW/mất ECU vẫn đi qua monitor, ưu tiên và chống lặp đã có; metadata web quan sát cùng trạng thái. Bật xi-nhan không tự kích “Xe đang rẽ”. Không dùng Web Speech, không yêu cầu Internet.
+
+PHẠM VI BẢO TOÀN
+So sánh với backup, thân hàm car_control_handler, lane_control_handler, gateway_manual_watchdog_check, gateway_auto_watchdog_check, gateway_drive_mode_changed không đổi.
+Không sửa gateway_uart.c, gateway_wifi.c, HMI EEZ/LVGL, Tool01, Tool02, STM32F103 hoặc ESP32-S3 Camera. Chỉ đọc các nguồn này.
+Backup trước sửa: D:\chat_lol\saoluu\cyd_web_20261203_193352
+
+26 KIỂM THỬ CHROME — MÔ PHỎNG
+PASS · Giữ Tiến + Phải: payload dir1, steer1
+PASS · Nhả Phải: vẫn Tiến, xóa riêng hướng rẽ
+PASS · Nhả Tiến: gửi STOP dù đang giữ Phải
+PASS · Giữ Lùi + Trái: dir2, steer-1
+PASS · Hủy chạm: STOP toàn bộ
+PASS · Nút Dừng: STOP
+PASS · Giữ Tiến và Lùi xung đột: STOP, xóa toàn bộ
+PASS · Mất focus/chuyển ứng dụng: STOP
+PASS · pagehide: STOP
+PASS · offline: STOP
+PASS · Ẩn tab: STOP
+PASS · Đèn L: đúng route và payload
+PASS · Không giả đèn sáng khi chưa có feedback
+PASS · Đèn H: đúng route và payload
+PASS · Không giả đèn sáng khi chưa có feedback
+PASS · Đèn R: đúng route và payload
+PASS · Không giả đèn sáng khi chưa có feedback
+PASS · Nhấn lại đèn: gửi O tắt
+PASS · Mất ECU trong khi giữ ga: STOP
+PASS · Mất ECU: khóa các nút lái
+PASS · Mất camera: hiện thông báo thật
+PASS · Kết nối lại: không tự chạy lại
+PASS · Vừa một màn hình 844×390
+PASS · Tất cả nút trong viewport 844×390
+PASS · Vừa một màn hình 740×360
+PASS · Tất cả nút trong viewport 740×360
+Các kiểm thử dùng PointerEvent tổng hợp và HTTP mock trong iframe để xác minh state/payload, có stub pointer capture dành cho pointer ID mô phỏng. Không đồng nghĩa đã thử hai ngón trên điện thoại hoặc chuyển động xe thật.
+Ảnh chụp JPG là preview mô phỏng, khung hình có ghi rõ “ẢNH MÔ PHỎNG · KHÔNG KẾT NỐI XE”.
+
+FILE TẠO/CHỈNH SỬA TRONG FIRMWARE
+D:\chat_lol\firmware\ESP32_CYD\main\gateway_index_html.h
+D:\chat_lol\firmware\ESP32_CYD\main\gateway_http.c
+D:\chat_lol\firmware\ESP32_CYD\main\CMakeLists.txt
+D:\chat_lol\firmware\ESP32_CYD\main\gateway_web.c
+D:\chat_lol\firmware\ESP32_CYD\include\gateway_web.h
+
+KIỂM TRA SAU KHI BẠN XÁC NHẬN NẠP
+1.Nạp CYD bằng script môi trường hiện có sau khi xác nhận đúng cổng; chưa thực hiện trong lần này:
+& D:\chat_lol\firmware\ESP32_CYD\flash_cyd.ps1 -Port COM10 -Confirmed
+2.Điện thoại nối AP CYD, mở http://192.168.4.1/ (IP AP mặc định; kiểm tra log nếu cấu hình máy khác). Nguồn camera nhập IP hiện tại, ví dụ192.168.1.62 đã kiểm tra. CYD STA phải nối được mạng camera. Không chạy stream Tool01/02 khi thử /capture độc lập.
+3.Kiểm tra camera proxy ready, log allocation và free/minimum heap, video mới. Kiểm tra chậm video không làm trễ lệnh điều khiển và voice trên phần cứng; chưa đo bước này.
+4.Bánh nhấc khỏi mặt đất: giữ Tiến+Phải bằng hai ngón, nhả từng nút, STOP, chuyển tab, tắt Wi-Fi. Xác nhận watchdog và UART thực. Không nới watchdog để thử.
+5.Thử L/H/R, bấm lại tắt và kiểm tra đèn thật. Web vẫn báo chưa xác nhận vì F103 chưa gửi phản hồi; ADAS trên F103 có quyền bỏ qua/ghi đè đèn.
+6.Kiểm tra cảnh báo và loa dựa dữ liệu thật; không lấy xi-nhan hoặc PWM ảo làm bằng chứng xe đang rẽ.

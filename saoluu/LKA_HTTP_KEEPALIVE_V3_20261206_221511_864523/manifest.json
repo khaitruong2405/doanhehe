@@ -1,0 +1,20 @@
+{
+  "root": "D:\\chat_lol",
+  "files": [
+    "1_bat_tool/adas_core/service.py",
+    "1_bat_tool/adas_core/cyd_scheduler.py",
+    "1_bat_tool/adas_core/lane_support.py",
+    "1_bat_tool/adas_core/settings.py",
+    "1_bat_tool/adas_core/cyd_transport.py"
+  ],
+  "created": [
+    "1_bat_tool/adas_core/cyd_transport.py"
+  ],
+  "installed": {
+    "1_bat_tool/adas_core/service.py": "27b477685c0f87842330dc0c4de145863795eb715cae0bf574dd2972de202687",
+    "1_bat_tool/adas_core/cyd_scheduler.py": "5bd5e5f8bd50be3a614fa7dfcd22627fb3f9d0892e2b57ab3f39514bf8c398fc",
+    "1_bat_tool/adas_core/lane_support.py": "3ca56f484b340f5a98f4afe6fd302fe79e0fbbe007e26d5dc6872338187cae21",
+    "1_bat_tool/adas_core/settings.py": "79a92c18907737da2d736323c9f1cad75b3cce878d9a96b7754289b7876da0d6",
+    "1_bat_tool/adas_core/cyd_transport.py": "fc32f3d33f7d51b0329991180da0821e19e135ca11bc8c58896ece38edc125d3"
+  }
+}

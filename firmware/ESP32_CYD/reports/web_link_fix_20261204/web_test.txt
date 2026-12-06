@@ -1,0 +1,1 @@
+PASS actual page JS: single combined read, no overlapping/hidden background polls, ADAS/speaker state applied, network failure disables controls and sends STOP, reconnect does not resume, control timeout unchanged.

@@ -1,0 +1,13 @@
+{
+  "build": "success",
+  "flashed": false,
+  "idf": "5.5.0",
+  "lvgl": "9.5.0",
+  "binary_bytes": 2527440,
+  "app_partition_bytes": 3145728,
+  "static_dram_bytes": 166304,
+  "static_iram_bytes": 111303,
+  "pcm_bytes": 803373,
+  "hardware_tested": false,
+  "binary_sha256": "560ad1433807a67d437902db20612f4d50051c80ea206ec9f5c3e9ec5620dd20"
+}

@@ -1,0 +1,1 @@
+PASS actual cloud retry policy: healthy200ms, bounded1/2/4/8/16/30s failure retry and internal heap/fragmentation guard.

@@ -1,0 +1,25 @@
+{
+  "build": "success",
+  "flashed": false,
+  "hardware_audio_tested": false,
+  "idf": "5.5.0",
+  "lvgl": "9.5.0",
+  "pcm_bytes": 803373,
+  "pcm_rail_samples": 0,
+  "binary_bytes": 2534240,
+  "app_free_bytes": 611488,
+  "binary_sha256": "5b639bd0b1dc607e9602d1b991c2459671e0480139fe4bde2e6149c3a2a56864",
+  "protected_files": 94,
+  "changed_files": [
+    "main/voice_manager.c",
+    "main/voice_manager.h",
+    "main/voice_policy.c",
+    "main/voice_policy.h",
+    "main/voice_http.c",
+    "main/audio_pcm.c",
+    "main/audio_pcm.h",
+    "main/CMakeLists.txt",
+    "scripts/voice_diagnostics.ps1"
+  ],
+  "backup": "D:\\chat_lol\\saoluu\\cyd_audio_20261203_195059"
+}

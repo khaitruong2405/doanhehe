@@ -1,0 +1,1 @@
+PASS actual power function: mute no repeated writes, 0->128 unmute ramp, 128->0 shutdown, DAC disable before GPIO26 clamp, repeat toggles, force-off on drain failure.

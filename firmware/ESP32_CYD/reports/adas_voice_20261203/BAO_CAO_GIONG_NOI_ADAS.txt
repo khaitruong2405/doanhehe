@@ -1,0 +1,152 @@
+﻿BÁO CÁO TÍCH HỢP GIỌNG NÓI ADAS — 03/12/2026
+
+KẾT QUẢ BUILD
+Đã build firmware CYD thành công trước khi chỉnh sửa và build lại bản cuối thành công. Chưa nạp firmware; chưa tác động động cơ, chưa kiểm tra loa thật.
+ESP-IDF 5.5.0 hiện có tại C:\Users\dat1l\.platformio\packages\framework-espidf.
+LVGL giữ nguyên 9.5.0. Toolchain Xtensa GCC 14.2.0, Python IDF 3.11 hiện có trong ESP_S3_CAMERA/.tools. Chỉ dùng môi trường này, không chỉnh firmware camera.
+Build chính xác: D:\chat_lol\firmware\ESP32_CYD\build_watchdog_fix.
+Cache build cũ trỏ D:/chat_lol/ESP32_CYD không còn đúng; không dùng hoặc xóa bản cache đó.
+idf.py --version sau activate: ESP-IDF v5.5.0. SDK PlatformIO thiếu Git metadata nên có cảnh báo Git version unavailable, đọc version từ source; build thành công.
+Đã thiết lập cấu hình ESP-IDF extension 2.3.0 tại .vscode gốc và firmware, registry SDK cục bộ và terminal activation. Cần Reload Window trong VS Code để áp dụng; chưa xác nhận giao diện extension đã hết InvalidSetup.
+
+EEZ — KIỂM TRA RIÊNG THEO YÊU CẦU
+Tìm đệ quy tất cả file *.eez-project trong D:\chat_lol và D:\1.do_an trước khi tạo bản mới: chỉ tìm thấy một file:
+D:\1.do_an\THUNG_RAC_LUU_TRU\scratch\eez-link-repair\esp32cyd.layout-fixed.eez-project
+Không có file thiết kế gốc trong D:\chat_lol khi bắt đầu tìm.
+Đã tạo bản dùng cho dự án:
+D:\chat_lol\firmware\ESP32_CYD\design\esp32cyd.voice.eez-project
+Bản lưu trữ gốc không bị sửa. JSON đã kiểm tra có đủ 10 control voice_* và đồng bộ với binding native. Giữ nguyên flow/assets EEZ đang build; firmware thêm trang bằng native fallback. Khi regenerate EEZ, binding nhận các object voice_* để tránh tạo trùng. Chưa chạy regenerate và kiểm tra trực quan trong EEZ Studio; cần kiểm tra bước này trước khi thay các file generated hiện tại.
+
+SAO LƯU
+D:\chat_lol\saoluu\adas_voice_20261203_191006
+Có manifest, bản gốc các file bị chỉnh sửa và baseline .bin/.map/project_description/config header.
+
+KIẾN TRÚC ÂM THANH
+16 câu nữ vi-VN-HoaiMyNeural, Edge TTS tạo lúc chuẩn bị; runtime hoàn toàn offline. FFmpeg chuẩn hóa, 24 kHz mono unsigned 8-bit, có đệm im lặng. Tổng PCM 803373 byte. Chỉ nhúng PCM vào firmware; MP3 giữ làm nguồn, không nhúng decoder MP3.
+GPIO26 = DAC2 phần cứng, chọn DAC_CHANNEL_MASK_CH1 theo tên zero-based của IDF. DAC Continuous dùng I2S0/DMA, 4 descriptor x512 byte, task FreeRTOS ưu tiên 2, stack4096. Clip const nằm Flash; buffer xử lý256 byte, giảm âm lượng quanh mức128. Không có vòng phát clip blocking trong UI/UART/Wi-Fi. Ghi DAC có timeout20ms trong riêng task âm thanh.
+Không tìm thấy GPIO26/I2S0 được dùng bởi nguồn active khác. TFT SPI và UART TX22/RX27 giữ nguyên. Đây là kiểm tra mã nguồn theo cấu hình board ESP32-2432S028; chưa đo dây loa/amplifier hoặc xác minh phần cứng từng biến thể bằng thiết bị.
+Hàng đợi24 tín hiệu, bảng16 trạng thái là nguồn sự kiện chính. Debounce: dự đoán600ms; mất camera/ECU/làn1000ms; thông thường350ms; AEB không trì hoãn debounce. Có TTL, hủy sự kiện hết hiệu lực, chống lặp theo chuyển trạng thái, ưu tiên AEB > mất ECU > FCW > mất camera > LDW > mất làn > dừng > LKA > thường. AEB có thể ngắt câu thấp hơn; độ trễ thực chưa đo trên CYD. Lưu setting NVS có trì hoãn, chỉ khi không có câu đang chờ phát.
+Mute, volume0 và bật/tắt từng nhóm được tôn trọng. Lỗi khởi tạo âm thanh/HTTP âm thanh được log, không ép dừng hệ điều khiển.
+
+NGUỒN SỰ KIỆN — KHÔNG SUY DIỄN
+Boot: khởi tạo âm thanh thành công.
+AUTO/MANUAL: chuyển trạng thái chế độ CYD hiện hữu, không phát lại mỗi frame.
+Sắp rẽ trái/phải: dự đoán camera mới, tracking được xác nhận và ổn định; không coi là xe đã rẽ.
+FCW: alert ID5 hiện có + tính năng bật + ECU online.
+LDW trái/phải: alert ID6/7 hiện có + tính năng bật + camera online. Không tự bổ sung thuật toán LDW mới.
+AEB: BRAKE:ON hợp lệ từ telemetry hoặc trạng thái AEB_STOP đã áp dụng trong logic CYD hiện hữu, tính năng AEB bật và ECU online. Không phải xác nhận gia tốc phanh vật lý.
+Mất làn: camera online nhưng không còn tracking hợp lệ, qua debounce.
+Mất camera: chỉ sau khi từng nhận camera online; hết hạn kết nối cũng tạo mất camera.
+Mất bộ điều khiển: chỉ sau khi từng thấy ECU online rồi offline.
+Dừng: chỉ khi từng có MOTOR:RUN được xác nhận rồi MOTOR:STOP hợp lệ. Nếu F103 không phát trường này thì không tự suy ra.
+Đã có clip “Xe đang rẽ trái”, “Xe đang rẽ phải”, “Đang hiệu chỉnh hướng lái” nhưng CHƯA tự kích hoạt vì giao thức chưa xác nhận hành động thực. Không suy ra từ PWM yêu cầu hoặc PWM ảo.
+
+TOOL02 VÀ HTTP
+voice_bridge.py gửi observation-only tới POST /api/voice, protocol1, xác thực X-ADAS-Key dùng khóa cấu hình hiện hữu; không ghi khóa ra báo cáo/log. Giới hạn tần suất, timeout0.4s, sequence/client lease chống gói cũ và xung đột nguồn; bỏ dự đoán từ ảnh cũ/không tracking xác nhận.
+Tích hợp vào worker mạng của Tool02 hiện dùng giam_sat.py; không đổi thuật toán nhận diện, đường điều khiển PWM/mode hoặc Tool01. File Auto cũ bam_vach_trang.py không bị sửa.
+GET /api/voice cung cấp ready/settings/counter. POST nhận action observation/settings/test, kiểm tra kiểu, phạm vi, kích thước body. Không nhận lệnh động cơ qua API âm thanh.
+
+HMI
+SETTING hiện có thêm nút Loa ở vùng tiêu đề; mở lớp setting âm thanh, giữ vị trí các control cũ.
+Có bật/tắt giọng nói, volume0–100%, bật/tắt hướng rẽ, bật/tắt cảnh báo ADAS, nút thử (câu khởi động). Mặc định50%, lưu NVS. Thử loa vẫn tôn trọng mute/volume và ưu tiên cảnh báo.
+
+BỘ NHỚ — SỐ THỰC TỪ BUILD
+Flash cấu hình4MiB; app factory0x300000 =3145728 byte, partition không đổi.
+BIN trước:1703568 byte; sau:2527440 byte; tăng823872 byte.
+App còn618288 byte =0x96f30, khoảng19.65%.
+Static DRAM trước165856, sau166304 byte, tăng448 byte; vùng static DRAM còn14432 byte.
+Static IRAM trước109867, sau111303 byte, tăng1436 byte; còn19769 byte.
+Flash code+rodata theo esp_idf_size:1573646 ->2396034 byte. Cách tính image của size tool có thể khác padding/app descriptor trong BIN; dùng BIN để kiểm tra partition.
+Chưa đo heap runtime, minimum heap, DMA allocation và stack high-water trên thiết bị. Stack task4096 + DMA2048 + queue/driver/buffer còn dùng heap động; không coi static RAM delta là toàn bộ RAM âm thanh. Khi chưa đủ heap, cần xử lý dựa log khởi tạo trước khi dùng thật.
+
+KIỂM THỬ ĐÃ ĐẠT
+1. Pure C policy: debounce, chống lặp, hủy, TTL, AEB ưu tiên, mute, volume, nhóm, timer wrap, ID ngoài phạm vi.
+2. HTTP handler C thực qua stub: auth, body nhiều phần, test, range, chống sequence lặp, từ chối action lạ/động cơ.
+3. Bridge Python với HTTP giả: endpoint riêng, giới hạn tốc độ, ảnh mới/cũ, tracking xác nhận, không có trường PWM/mode; syntax Python.
+4.16 PCM: hash, byte count, padding128, có tín hiệu, đúng manifest.
+5.EEZ JSON đủ10 object voice_*; source generator parse được.
+6.So sánh nguyên vẹn thân hàm lane_control_handler, car_control_handler, gateway_drive_mode_changed, update_drive_mode_ui với backup: không đổi.
+7.Build cuối thành công, kiểm tra partition đạt. Không có lỗi compiler trong build cuối.
+Đã sửa hai lỗi misleading-indentation ở mã voice mới; không nới compiler flags. Đã sửa generator để tái tạo cả voice_assets.c. Đã chuyển lỗi đăng ký voice HTTP sang log không fatal.
+Không sửa watchdog, radar, giới hạn PWM, firmware STM32F103 hoặc ESP32-S3 Camera. Chưa đo FPS/độ trễ thực trên xe.
+
+CÁCH BUILD VÀ NẠP — CHỈ THỰC HIỆN NẠP KHI BẠN XÁC NHẬN
+PowerShell:
+. D:\chat_lol\firmware\ESP32_CYD\scripts\activate.ps1
+idf.py --version
+& D:\chat_lol\firmware\ESP32_CYD\build_cyd.ps1
+Sau khi xác nhận đúng board/cổng, lệnh nạp:
+& D:\chat_lol\firmware\ESP32_CYD\flash_cyd.ps1 -Port COM10 -Confirmed
+COM10 là cổng cấu hình trước đây; kiểm tra cổng hiện tại trước khi chạy. Script không có -Confirmed sẽ từ chối nạp. Trong lần làm việc này KHÔNG chạy flash.
+
+KIỂM TRA THỰC TẾ SAU KHI ĐƯỢC PHÉP NẠP
+1.Khởi động, kiểm tra log adas_voice, DAC/heap không báo lỗi; nghe câu khởi động.
+2.SETTING > Loa: thử ở20%,50%,100%; thử mute, volume0, bật/tắt nhóm; reboot kiểm tra NVS.
+3.Mở Tool02 cùng mạng, quan sát ảnh mới; chỉ khi tracking và hướng ổn định mới phát “Sắp rẽ”. Giữ hướng không được đọc lặp; đổi hướng phải chờ ổn định.
+4.Ngắt riêng camera sau khi đã online: cảnh báo mất camera sau timeout/debounce; ảnh cũ không được dùng để dự đoán. ECU mất kết nối chỉ cảnh báo sau khi từng online.
+5.Dùng điều kiện thử FCW/LDW/AEB đang có của dự án với xe đứng yên/bánh nhấc khỏi mặt đất: đối chiếu alert/telemetry thật trước khi nghe. Không giả lập PWM hoặc tắt watchdog để thử âm thanh.
+6.Khi câu thường đang phát, tạo AEB qua điều kiện thử hiện hữu đã kiểm soát; xác nhận câu ưu tiên ngắt câu thường, không có câu lỗi thời phát sau đó. Chưa xác minh bước này trên phần cứng.
+7.Theo dõi UART rx_frames/invalid_frames, Wi-Fi, LVGL/FPS và minimum heap trong lúc phát so với trước. Chỉ kết luận không ảnh hưởng timing sau đo thực.
+8.Không kỳ vọng câu “đang rẽ/LKA đang hiệu chỉnh” khi chưa có feedback xác nhận. Không thêm trạng thái giả để làm demo.
+
+DANH SÁCH FILE TẠO MỚI
+D:\chat_lol\firmware\ESP32_CYD\main\voice_policy.h
+D:\chat_lol\firmware\ESP32_CYD\main\voice_policy.c
+D:\chat_lol\firmware\ESP32_CYD\main\voice_manager.h
+D:\chat_lol\firmware\ESP32_CYD\main\voice_manager.c
+D:\chat_lol\firmware\ESP32_CYD\main\voice_assets.h
+D:\chat_lol\firmware\ESP32_CYD\main\voice_assets.c
+D:\chat_lol\firmware\ESP32_CYD\main\voice_monitor.c
+D:\chat_lol\firmware\ESP32_CYD\main\voice_hmi.c
+D:\chat_lol\firmware\ESP32_CYD\main\voice_http.c
+D:\chat_lol\firmware\ESP32_CYD\scripts\activate.ps1
+D:\chat_lol\1_bat_tool\tool02_lo_trinh\voice_bridge.py
+D:\chat_lol\firmware\ESP32_CYD\design\esp32cyd.voice.eez-project
+D:\chat_lol\firmware\ESP32_CYD\design\voice_manifest.json
+D:\chat_lol\firmware\ESP32_CYD\.vscode\esp-idf-setups.json
+D:\chat_lol\firmware\ESP32_CYD\scripts\generate_voice_audio.py
+D:\chat_lol\.vscode\settings.json
+D:\chat_lol\firmware\ESP32_CYD\.vscode\settings.json
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\aeb.mp3
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\aeb.pcm
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\auto.mp3
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\auto.pcm
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\boot.mp3
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\boot.pcm
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\camera_lost.mp3
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\camera_lost.pcm
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\ecu_lost.mp3
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\ecu_lost.pcm
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\fcw.mp3
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\fcw.pcm
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\lane_lost.mp3
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\lane_lost.pcm
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\ldw_left.mp3
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\ldw_left.pcm
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\ldw_right.mp3
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\ldw_right.pcm
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\lka.mp3
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\lka.pcm
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\manifest.json
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\manual.mp3
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\manual.pcm
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\predict_left.mp3
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\predict_left.pcm
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\predict_right.mp3
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\predict_right.pcm
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\stopped.mp3
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\stopped.pcm
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\turn_left.mp3
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\turn_left.pcm
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\turn_right.mp3
+D:\chat_lol\firmware\ESP32_CYD\audio\voice\turn_right.pcm
+
+FILE CHỈNH SỬA
+D:\chat_lol\firmware\ESP32_CYD\main\main.c
+D:\chat_lol\firmware\ESP32_CYD\main\gateway_http.c
+D:\chat_lol\firmware\ESP32_CYD\main\ui\screens.h
+D:\chat_lol\firmware\ESP32_CYD\main\CMakeLists.txt
+D:\chat_lol\firmware\ESP32_CYD\scripts\idf.ps1
+D:\chat_lol\firmware\ESP32_CYD\build_cyd.ps1
+D:\chat_lol\firmware\ESP32_CYD\flash_cyd.ps1
+D:\chat_lol\1_bat_tool\tool02_lo_trinh\giam_sat.py

@@ -1,0 +1,483 @@
+/* USER CODE BEGIN Header */
+/*
+ * STM32F103C8T6 - HC-SR04 va 3 den canh bao
+ *
+ * HC-SR04:
+ * VCC  -> 5V
+ * GND  -> GND chung
+ * TRIG -> PB15
+ * ECHO -> PA8
+ *
+ * LED sang muc HIGH:
+ * DO   -> PB12
+ * VANG -> PB13
+ * XANH -> PB14
+ *
+ * Clock: HSE 8 MHz -> SYSCLK 72 MHz
+ * TIM2: 72 MHz / (71 + 1) = 1 MHz
+ */
+/* USER CODE END Header */
+
+#include "main.h"
+
+/* USER CODE BEGIN PD */
+#define DISTANCE_INVALID 999U
+
+#define TRIG_PORT GPIOB
+#define TRIG_PIN_LOCAL GPIO_PIN_15
+
+#define ECHO_PORT GPIOA
+#define ECHO_PIN_LOCAL GPIO_PIN_8
+
+#define LED_RED GPIO_PIN_12
+#define LED_YELLOW GPIO_PIN_13
+#define LED_GREEN GPIO_PIN_14
+#define LED_ALL (LED_RED | LED_YELLOW | LED_GREEN)
+/* USER CODE END PD */
+
+TIM_HandleTypeDef htim2;
+UART_HandleTypeDef huart1;
+
+/* USER CODE BEGIN PV */
+
+/* Them cac bien nay vao Live Expressions khi Debug. */
+volatile uint32_t distance_cm = DISTANCE_INVALID;
+volatile uint32_t echo_us = 0;
+
+/*
+ * radar_error:
+ * 0: Do thanh cong
+ * 1: ECHO ket HIGH truoc khi kich TRIG
+ * 2: Khong co canh len ECHO
+ * 3: ECHO khong xuong LOW
+ * 4: Ngoai pham vi 2-400 cm
+ * 5: TIM2 khong chay dung
+ */
+volatile uint8_t radar_error = 0;
+
+/* Giu tuong thich voi cac bien trong file ngat UART cu. */
+volatile uint8_t rx_byte = 0;
+volatile char turn_signal_state = 'O';
+volatile uint32_t last_rx_time = 0;
+volatile uint32_t rx_char_count = 0;
+
+/* USER CODE END PV */
+
+void SystemClock_Config(void);
+static void MX_GPIO_Init(void);
+static void MX_USART1_UART_Init(void);
+static void MX_TIM2_Init(void);
+
+/* USER CODE BEGIN PFP */
+static uint16_t Timer_Now(void);
+static uint16_t Timer_Elapsed(uint16_t start);
+static uint8_t Delay_us(uint16_t us);
+static uint8_t Echo_Wait(GPIO_PinState level,
+                         uint16_t timeout_us);
+static uint32_t HC_SR04_Read(void);
+static void LED_Set(uint16_t pin);
+static void LED_Update(uint32_t cm);
+static void LED_SelfTest(void);
+/* USER CODE END PFP */
+
+/* USER CODE BEGIN 0 */
+
+static uint16_t Timer_Now(void)
+{
+    return (uint16_t)__HAL_TIM_GET_COUNTER(&htim2);
+}
+
+static uint16_t Timer_Elapsed(uint16_t start)
+{
+    return (uint16_t)(Timer_Now() - start);
+}
+
+/* Delay micro giay, co bao ve neu timer dung. */
+static uint8_t Delay_us(uint16_t us)
+{
+    uint16_t start = Timer_Now();
+    uint32_t start_ms = HAL_GetTick();
+
+    while (Timer_Elapsed(start) < us)
+    {
+        if ((uint32_t)(HAL_GetTick() - start_ms) >= 5U)
+        {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+static uint8_t Echo_Wait(GPIO_PinState level,
+                         uint16_t timeout_us)
+{
+    uint16_t start = Timer_Now();
+    uint32_t start_ms = HAL_GetTick();
+
+    while (HAL_GPIO_ReadPin(ECHO_PORT,
+                            ECHO_PIN_LOCAL) != level)
+    {
+        if (Timer_Elapsed(start) >= timeout_us)
+        {
+            return 0;
+        }
+
+        /* Tranh ket vong lap neu timer khong chay. */
+        if ((uint32_t)(HAL_GetTick() - start_ms) >= 40U)
+        {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+static uint32_t HC_SR04_Read(void)
+{
+    uint16_t pulse_start;
+    uint32_t cm;
+
+    radar_error = 0;
+    echo_us = 0;
+
+    /* ECHO phai LOW truoc khi bat dau. */
+    if (!Echo_Wait(GPIO_PIN_RESET, 30000U))
+    {
+        radar_error = 1;
+        return DISTANCE_INVALID;
+    }
+
+    HAL_GPIO_WritePin(TRIG_PORT,
+                      TRIG_PIN_LOCAL, GPIO_PIN_RESET);
+
+    if (!Delay_us(2U))
+    {
+        radar_error = 5;
+        return DISTANCE_INVALID;
+    }
+
+    /* Xung kich TRIG HIGH 10 us. */
+    HAL_GPIO_WritePin(TRIG_PORT,
+                      TRIG_PIN_LOCAL, GPIO_PIN_SET);
+
+    if (!Delay_us(10U))
+    {
+        HAL_GPIO_WritePin(TRIG_PORT,
+                          TRIG_PIN_LOCAL, GPIO_PIN_RESET);
+        radar_error = 5;
+        return DISTANCE_INVALID;
+    }
+
+    HAL_GPIO_WritePin(TRIG_PORT,
+                      TRIG_PIN_LOCAL, GPIO_PIN_RESET);
+
+    /* Cho ECHO len HIGH. */
+    if (!Echo_Wait(GPIO_PIN_SET, 30000U))
+    {
+        radar_error = 2;
+        return DISTANCE_INVALID;
+    }
+
+    pulse_start = Timer_Now();
+
+    /* Do thoi gian ECHO HIGH. */
+    if (!Echo_Wait(GPIO_PIN_RESET, 30000U))
+    {
+        radar_error = 3;
+        return DISTANCE_INVALID;
+    }
+
+    echo_us = Timer_Elapsed(pulse_start);
+
+    /* Doi thoi gian sang khoang cach cm. */
+    cm = (echo_us + 29U) / 58U;
+
+    if (cm < 2U || cm > 400U)
+    {
+        radar_error = 4;
+        return DISTANCE_INVALID;
+    }
+
+    return cm;
+}
+
+static void LED_Set(uint16_t pin)
+{
+    HAL_GPIO_WritePin(GPIOB, LED_ALL, GPIO_PIN_RESET);
+
+    if (pin != 0U)
+    {
+        HAL_GPIO_WritePin(GPIOB, pin, GPIO_PIN_SET);
+    }
+}
+
+static void LED_Update(uint32_t cm)
+{
+    static uint8_t blink = 0;
+
+    if (cm == DISTANCE_INVALID)
+    {
+        blink = !blink;
+        LED_Set(blink ? LED_RED : 0U);
+        return;
+    }
+
+    blink = 0;
+
+    if (cm <= 15U)
+    {
+        LED_Set(LED_RED);
+    }
+    else if (cm <= 30U)
+    {
+        LED_Set(LED_YELLOW);
+    }
+    else
+    {
+        LED_Set(LED_GREEN);
+    }
+}
+
+static void LED_SelfTest(void)
+{
+    LED_Set(LED_RED);
+    HAL_Delay(300);
+
+    LED_Set(LED_YELLOW);
+    HAL_Delay(300);
+
+    LED_Set(LED_GREEN);
+    HAL_Delay(300);
+
+    LED_Set(0);
+}
+
+/* USER CODE END 0 */
+
+int main(void)
+{
+    HAL_Init();
+    SystemClock_Config();
+
+    MX_GPIO_Init();
+    MX_USART1_UART_Init();
+    MX_TIM2_Init();
+
+    /* USER CODE BEGIN 2 */
+
+    if (HAL_TIM_Base_Start(&htim2) != HAL_OK)
+    {
+        Error_Handler();
+    }
+
+    HAL_GPIO_WritePin(TRIG_PORT,
+                      TRIG_PIN_LOCAL, GPIO_PIN_RESET);
+
+    HAL_Delay(100);
+    LED_SelfTest();
+
+    /* Kiem tra timer co dem hay khong. */
+    uint16_t timer_start = Timer_Now();
+
+    HAL_Delay(2);
+
+    uint16_t timer_ticks = Timer_Elapsed(timer_start);
+
+    if (timer_ticks < 1000U || timer_ticks > 4000U)
+    {
+        radar_error = 5;
+
+        while (1)
+        {
+            LED_Set(LED_RED);
+            HAL_Delay(300);
+            LED_Set(0);
+            HAL_Delay(300);
+        }
+    }
+
+    /* USER CODE END 2 */
+
+    /* USER CODE BEGIN WHILE */
+    while (1)
+    {
+        /* USER CODE END WHILE */
+
+        /* USER CODE BEGIN 3 */
+
+        distance_cm = HC_SR04_Read();
+        LED_Update(distance_cm);
+
+        HAL_Delay(100);
+    }
+    /* USER CODE END 3 */
+}
+
+void SystemClock_Config(void)
+{
+    RCC_OscInitTypeDef RCC_OscInitStruct = {0};
+    RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
+
+    RCC_OscInitStruct.OscillatorType =
+        RCC_OSCILLATORTYPE_HSE;
+    RCC_OscInitStruct.HSEState = RCC_HSE_ON;
+    RCC_OscInitStruct.HSEPredivValue =
+        RCC_HSE_PREDIV_DIV1;
+    RCC_OscInitStruct.HSIState = RCC_HSI_ON;
+
+    RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
+    RCC_OscInitStruct.PLL.PLLSource =
+        RCC_PLLSOURCE_HSE;
+    RCC_OscInitStruct.PLL.PLLMUL = RCC_PLL_MUL9;
+
+    if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
+    {
+        Error_Handler();
+    }
+
+    RCC_ClkInitStruct.ClockType =
+        RCC_CLOCKTYPE_HCLK |
+        RCC_CLOCKTYPE_SYSCLK |
+        RCC_CLOCKTYPE_PCLK1 |
+        RCC_CLOCKTYPE_PCLK2;
+
+    RCC_ClkInitStruct.SYSCLKSource =
+        RCC_SYSCLKSOURCE_PLLCLK;
+    RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
+    RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV2;
+    RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
+
+    if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct,
+                            FLASH_LATENCY_2) != HAL_OK)
+    {
+        Error_Handler();
+    }
+}
+
+static void MX_TIM2_Init(void)
+{
+    TIM_ClockConfigTypeDef sClockSourceConfig = {0};
+    TIM_MasterConfigTypeDef sMasterConfig = {0};
+
+    __HAL_RCC_TIM2_CLK_ENABLE();
+
+    htim2.Instance = TIM2;
+    htim2.Init.Prescaler = 71;
+    htim2.Init.CounterMode = TIM_COUNTERMODE_UP;
+    htim2.Init.Period = 65535;
+    htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+    htim2.Init.AutoReloadPreload =
+        TIM_AUTORELOAD_PRELOAD_DISABLE;
+
+    if (HAL_TIM_Base_Init(&htim2) != HAL_OK)
+    {
+        Error_Handler();
+    }
+
+    sClockSourceConfig.ClockSource =
+        TIM_CLOCKSOURCE_INTERNAL;
+
+    if (HAL_TIM_ConfigClockSource(
+            &htim2, &sClockSourceConfig) != HAL_OK)
+    {
+        Error_Handler();
+    }
+
+    sMasterConfig.MasterOutputTrigger = TIM_TRGO_RESET;
+    sMasterConfig.MasterSlaveMode =
+        TIM_MASTERSLAVEMODE_DISABLE;
+
+    if (HAL_TIMEx_MasterConfigSynchronization(
+            &htim2, &sMasterConfig) != HAL_OK)
+    {
+        Error_Handler();
+    }
+}
+
+static void MX_USART1_UART_Init(void)
+{
+    huart1.Instance = USART1;
+    huart1.Init.BaudRate = 115200;
+    huart1.Init.WordLength = UART_WORDLENGTH_8B;
+    huart1.Init.StopBits = UART_STOPBITS_1;
+    huart1.Init.Parity = UART_PARITY_NONE;
+    huart1.Init.Mode = UART_MODE_TX_RX;
+    huart1.Init.HwFlowCtl = UART_HWCONTROL_NONE;
+    huart1.Init.OverSampling = UART_OVERSAMPLING_16;
+
+    if (HAL_UART_Init(&huart1) != HAL_OK)
+    {
+        Error_Handler();
+    }
+
+    /* Ban test nay khong bat ngat nhan UART. */
+}
+
+static void MX_GPIO_Init(void)
+{
+    GPIO_InitTypeDef GPIO_InitStruct = {0};
+
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    __HAL_RCC_GPIOD_CLK_ENABLE();
+    __HAL_RCC_GPIOA_CLK_ENABLE();
+    __HAL_RCC_GPIOB_CLK_ENABLE();
+
+    /* Tat LED onboard Blue Pill: PC13 active LOW. */
+    HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
+
+    HAL_GPIO_WritePin(GPIOA,
+                      GPIO_PIN_0 | GPIO_PIN_1 |
+                      GPIO_PIN_2 | GPIO_PIN_3 |
+                      GPIO_PIN_4 | GPIO_PIN_5 |
+                      GPIO_PIN_7,
+                      GPIO_PIN_RESET);
+
+    HAL_GPIO_WritePin(GPIOB,
+                      LED_ALL | TRIG_PIN_LOCAL |
+                      GPIO_PIN_8 | GPIO_PIN_9,
+                      GPIO_PIN_RESET);
+
+    /* PC13. */
+    GPIO_InitStruct.Pin = GPIO_PIN_13;
+    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+    GPIO_InitStruct.Pull = GPIO_NOPULL;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+    HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+    /* Giu cac GPIO output cu tren port A. */
+    GPIO_InitStruct.Pin =
+        GPIO_PIN_0 | GPIO_PIN_1 | GPIO_PIN_2 |
+        GPIO_PIN_3 | GPIO_PIN_4 | GPIO_PIN_5 |
+        GPIO_PIN_7;
+    HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
+    /* PB12/13/14: LED; PB15: TRIG; PB8/9 giu LOW. */
+    GPIO_InitStruct.Pin =
+        LED_ALL | TRIG_PIN_LOCAL |
+        GPIO_PIN_8 | GPIO_PIN_9;
+    HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+    /* PA8: ECHO, Input No Pull. */
+    GPIO_InitStruct.Pin = ECHO_PIN_LOCAL;
+    GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+    GPIO_InitStruct.Pull = GPIO_NOPULL;
+    HAL_GPIO_Init(ECHO_PORT, &GPIO_InitStruct);
+}
+
+void Error_Handler(void)
+{
+    __disable_irq();
+
+    while (1)
+    {
+    }
+}
+
+#ifdef USE_FULL_ASSERT
+void assert_failed(uint8_t *file, uint32_t line)
+{
+    (void)file;
+    (void)line;
+}
+#endif

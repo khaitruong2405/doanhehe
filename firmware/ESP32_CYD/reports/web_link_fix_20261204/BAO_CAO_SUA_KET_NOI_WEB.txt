@@ -1,0 +1,52 @@
+﻿SỬA WEB CYD KHÓ TẢI / LIÊN TỤC BÁO MẤT KẾT NỐI — 04/12/2026
+
+PHÁT HIỆN
+Mã trước sửa chạy đồng thời GET status mỗi400ms, ADAS/đèn350ms và loa300ms: danh định khoảng8.7 lượt đọc nền/giây, chưa tính điều khiển. Timeout trạng thái650ms khiến trang báo mất CYD khi HTTP chậm, không phân biệt được Wi-Fi thật đã rớt.
+Blynk khởi chạy cùng gateway, thử cloud liên tục với khoảng nghỉ200ms ngay cả khi DNS/HTTP/allocation thất bại. Log người dùng có wifi:mem fail, HTTP_CLIENT Allocation failed, lỗi DNS và select. Đây là bằng chứng thiếu tài nguyên ở thời điểm log, chưa chứng minh có memory leak hoặc xác định duy nhất nguồn thiếu heap.
+Khi STA không nối được router, firmware thử lại3s/lần dù điện thoại đang dùng SoftAP; hoạt động quét/kết nối có thể làm APSTA chậm. Chưa đo trực tiếp radio trên điện thoại để kết luận nguyên nhân duy nhất.
+
+THAY ĐỔI
+1.GET /api/car/status trả thêm adas và speaker, tái sử dụng chính serializer của hai endpoint cũ. Các endpoint cũ và payload điều khiển giữ nguyên. Web bỏ hai vòng polling phụ; còn một vòng status400ms, không chồng chính nó, không poll nền khi tab ẩn hoặc đang thao tác cấu hình phụ. ADAS/đèn/loa được cập nhật từ cùng lượt đọc, không bị làm chậm bằng cách bỏ đọc các trạng thái này.
+2.Timeout GET trạng thái nền1200ms, nhãn lỗi “CYD CHƯA PHẢN HỒI”. Vẫn khóa điều khiển và yêu cầu STOP khi mất xác nhận; không chỉ đổi chữ để che lỗi. Timeout lệnh lái350ms, STOP500ms, nhịp gửi150ms và watchdog hiện hữu KHÔNG đổi.
+3.Blynk tạm dừng khi có client nối Wi-Fi riêng của CYD, ưu tiên web nội bộ. Cloud không còn tranh bộ nhớ/socket liên tục khi dùng điện thoại. Đây là chủ ý: Blynk cloud không điều khiển/cập nhật trong thời gian còn client SoftAP. Khi không còn client AP và STA có mạng, worker được phép hoạt động lại.
+4.Ngoài chế độ local, cloud lỗi sẽ đợi1/2/4/8/16/30s; nếu heap nội bộ<32768 byte hoặc block trống lớn nhất<16384 byte thì tạm dừng5s. Không gửi thêm cập nhật khoảng cách lên cloud sau một lượt lấy lệnh thất bại. Hạ ưu tiên task cloud từ5 xuống2, không đổi bộ trộn hoặc câu lệnh UART của Blynk.
+5.Giữ APSTA, SSID/IP/mật khẩu/NVS Wi-Fi, không đổi sang AP-only nên vẫn giữ đường laptop/camera. Khi STA đã mất mạng và đang có điện thoại trên AP, khoảng cách thử lại STA15s thay cho3s để giảm quét; lần thử đầu không bị trì hoãn. Vì vậy phục hồi mạng STA có thể chậm thêm khi đang ưu tiên điện thoại.
+6.Log thêm Phone AP joined/left và reason để phân biệt Wi-Fi thật rớt với HTTP chậm. GET /health thêm free_internal_heap, min_internal_heap, largest_internal_block, ap_clients, sta_connected để đo chẩn đoán. Không đưa token cloud/pairing vào log mới hoặc báo cáo.
+
+GIỮ NGUYÊN
+Đối chiếu chính xác thân hàm car_control_handler, lane_control_handler, gateway_manual_watchdog_check, gateway_auto_watchdog_check, gateway_drive_mode_changed và send_car_command(Blynk): không đổi.
+Các hàm JS post, stop, sendDrive, controls, background giữ nguyên. Bố cục HTML/CSS không đổi. 94 hash nguồn/cấu hình được bảo vệ khớp mốc trước sửa, gồm audio, HMI/EEZ generated, UART, STM32, camera và sdkconfig. Không sửa âm thanh xi-nhan/Hazard/LDW đang có ở bản nguồn hiện tại.
+
+KIỂM THỬ
+PASS actual page JS: single combined read, no overlapping/hidden background polls, ADAS/speaker state applied, network failure disables controls and sends STOP, reconnect does not resume, control timeout unchanged.
+
+PASS actual cloud retry policy: healthy200ms, bounded1/2/4/8/16/30s failure retry and internal heap/fragmentation guard.
+
+PASS actual combined serializers: ADAS readiness/features/ECU/lamp and speaker/LDW JSON valid within buffers.
+
+PASS conservative status JSON bound 1622 bytes <2048, including full nested buffer limits.
+
+PASS original motor/watchdog/Blynk mixer and web drive/STOP handlers unchanged; HTML layout unchanged; protected source/config hashes match.
+
+
+Node VM chạy JS thực của trang với DOM/HTTP giả, native C chạy policy retry và serializer thực. Các kiểm thử không gửi lệnh tới xe.
+Build thực ESP-IDF5.5.0 thành công, BIN 1736448 byte; app partition3145728 byte còn 1409280 byte. LVGL9.5.0 và partition không đổi. Build đầu có warning web_ok unused cũ; không sửa HMI ngoài phạm vi.
+CHƯA NẠP FIRMWARE. CHƯA THỬ ĐIỆN THOẠI THẬT, ĐO ĐỘ TRỄ/FPS/HEAP SOAK HOẶC XÁC NHẬN LỖI ĐÃ HẾT TRÊN PHẦN CỨNG. Không gửi lệnh lái hoặc thử loa lên CYD trong lần này.
+Backup: D:\chat_lol\saoluu\cyd_web_link_20261204_131704
+
+FILE TẠO/SỬA
+D:\chat_lol\firmware\ESP32_CYD\main\gateway_blynk.c
+D:\chat_lol\firmware\ESP32_CYD\main\gateway_index_html.h
+D:\chat_lol\firmware\ESP32_CYD\main\gateway_http.c
+D:\chat_lol\firmware\ESP32_CYD\main\gateway_web.c
+D:\chat_lol\firmware\ESP32_CYD\main\gateway_wifi.c
+D:\chat_lol\firmware\ESP32_CYD\include\gateway_web.h
+D:\chat_lol\firmware\ESP32_CYD\include\gateway_wifi.h
+D:\chat_lol\firmware\ESP32_CYD\include\cloud_retry.h
+
+SAU KHI NGƯỜI DÙNG XÁC NHẬN NẠP
+& D:\chat_lol\firmware\ESP32_CYD\flash_cyd.ps1 -Port COM10 -Confirmed
+Điện thoại nối esp32_control, chọn giữ kết nối dù Wi-Fi không có Internet; mở http://192.168.4.1/ và tải lại để nhận JS mới. Đây là AP nội bộ, không cần Blynk/Internet để lái web.
+Kiểm tra log Phone AP joined, Cloud paused: local SoftAP client has priority. Trong /health, ap_clients>0 khi điện thoại đã nối; xem heap và largest block có ổn định qua thời gian không. min_internal_heap chỉ là giá trị thấp nhất từ lúc boot, không phải heap hiện tại.
+Kiểm tra web để yên vài phút không mất CYD, rồi mới thử nút ở điều kiện bánh nhấc khỏi mặt đất. Nhả nút, STOP, đổi tab và ngắt Wi-Fi phải dừng theo cơ chế cũ. Không nới watchdog nếu vẫn chậm.
+Nếu vẫn lỗi: gửi log có Phone AP left/reason hoặc số liệu /health lúc lỗi. AP left chứng minh rời Wi-Fi; nếu ap_clients còn nhưng HTTP chậm thì cần kiểm tra tài nguyên/đường HTTP. Không suy ra loại lỗi chỉ từ nhãn web.

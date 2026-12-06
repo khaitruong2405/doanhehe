@@ -1,0 +1,120 @@
+{
+  "voice": "vi-VN-HoaiMyNeural",
+  "format": "pcm_u8",
+  "sample_rate": 24000,
+  "channels": 1,
+  "clips": [
+    {
+      "id": 0,
+      "name": "boot",
+      "text": "Đã khởi động hệ thống.",
+      "bytes": 47650,
+      "sha256": "25ef1774a041d267ae834e72378f68676dafb03cc33515f390e519ba43cbd916"
+    },
+    {
+      "id": 1,
+      "name": "auto",
+      "text": "Đã kích hoạt chế độ tự động.",
+      "bytes": 56307,
+      "sha256": "09daddcf55fdc2fb01ce8f0097333a5821fe151bd9136d0c610f6c1785193c6f"
+    },
+    {
+      "id": 2,
+      "name": "manual",
+      "text": "Đã chuyển sang chế độ điều khiển thủ công.",
+      "bytes": 68370,
+      "sha256": "1e656ebf65354c5b50028647a81f069790b54e3dea480025339c4c3a112f3c99"
+    },
+    {
+      "id": 3,
+      "name": "predict_left",
+      "text": "Sắp rẽ trái.",
+      "bytes": 41448,
+      "sha256": "a0ae628006247ff72529710a0e9a39d6881618afd64227ae8906ce2d6abdecf3"
+    },
+    {
+      "id": 4,
+      "name": "predict_right",
+      "text": "Sắp rẽ phải.",
+      "bytes": 41457,
+      "sha256": "87c056434a1fc97264a31573b9cda37305549c6c77a7ef0a038f0e385a238399"
+    },
+    {
+      "id": 5,
+      "name": "turn_left",
+      "text": "Xe đang rẽ trái.",
+      "bytes": 42956,
+      "sha256": "41d7e6af6a4a5171d06bdae88b1d61e2d591e2fcf125eb8b987c8b54680fcfc7"
+    },
+    {
+      "id": 6,
+      "name": "turn_right",
+      "text": "Xe đang rẽ phải.",
+      "bytes": 45574,
+      "sha256": "788c5eaaee68e340c5fd2acbf5fb92d56eb3ab66d9894fe17d06f3347e4ec350"
+    },
+    {
+      "id": 7,
+      "name": "fcw",
+      "text": "Cảnh báo vật cản phía trước.",
+      "bytes": 52127,
+      "sha256": "d46a30532b99d1cd803b7bf6c0d20d3c4f6a8f48e2686cd96eee338133a721b4"
+    },
+    {
+      "id": 8,
+      "name": "aeb",
+      "text": "Đang phanh khẩn cấp.",
+      "bytes": 41915,
+      "sha256": "c3204866669740c3411a60be3b801d57419918b95bb91060a56ccf6b7567bc4c"
+    },
+    {
+      "id": 9,
+      "name": "ldw_left",
+      "text": "Cảnh báo lệch làn bên trái.",
+      "bytes": 54421,
+      "sha256": "5cd48f06a6c3556301b657a5e051b228c1204404970dbee6131a0488b813c47b"
+    },
+    {
+      "id": 10,
+      "name": "ldw_right",
+      "text": "Cảnh báo lệch làn bên phải.",
+      "bytes": 53846,
+      "sha256": "31bd350c51107690eef71b1e32fef567d9c33f46ccb3cbfbcff5914886dc58a1"
+    },
+    {
+      "id": 11,
+      "name": "lka",
+      "text": "Đang hiệu chỉnh hướng lái.",
+      "bytes": 50545,
+      "sha256": "6162cee220d3ffc00a6a79e6a846fc7809edd5d8371c518a9e410135ec0a6884"
+    },
+    {
+      "id": 12,
+      "name": "lane_lost",
+      "text": "Không nhận diện được làn đường.",
+      "bytes": 52736,
+      "sha256": "807d2bf0754e47fc4962a4bf7ccd3901b0871ee2ee901e9f58e8adba0aeb702a"
+    },
+    {
+      "id": 13,
+      "name": "camera_lost",
+      "text": "Mất kết nối camera.",
+      "bytes": 54575,
+      "sha256": "d48fc79a403aa9331e3e980a3ab0232b7bed8d6a63ed0c0b770e27d0f103fc1f"
+    },
+    {
+      "id": 14,
+      "name": "ecu_lost",
+      "text": "Mất kết nối bộ điều khiển.",
+      "bytes": 55824,
+      "sha256": "aa4b56e59bd5e24418a4bf10e7d2a9949f04d504bf34f80a7f0bc08df857b370"
+    },
+    {
+      "id": 15,
+      "name": "stopped",
+      "text": "Hệ thống đã dừng.",
+      "bytes": 43622,
+      "sha256": "1ff450c2280a8e835762eecba62c8633e01b842590ea22e5cad11b3160b46ade"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+﻿THỬ NGẮT HẲN DAC KHI TẮT GIỌNG NÓI — 03/12/2026
+
+Đã kiểm tra trực tiếp /api/voice trên CYD trước khi sửa: enabled=false, ready=true. Hai mẫu đọc thành công không tăng played, submitted_samples, underrun, errors hoặc timeout; không còn mẫu đang chờ DMA. Vì vậy tại thời điểm kiểm tra không có phát lặp câu hoặc phát mẫu mới, dù người dùng vẫn nghe rè.
+Mã cũ mute chỉ chặn sự kiện, giữ DAC ở128. Điều này chưa phân biệt được nhiễu ngõ DAC với nhiễu nguồn/ampli.
+
+Bản thử mới:
+- Task âm thanh sở hữu toàn bộ chuyển trạng thái. Khi enabled=false hoặc volume=0: ramp mẫu cuối xuống0 trong25ms, chờ DMA, disable DAC, cấu hình riêng GPIO26 output LOW. LOW là chế độ tắt ngõ, không phải mức im lặng PCM U8 khi phát.
+- Khi bật lại: DAC driver khôi phục analog route, ramp0 lên128 trước khi phát. Không bật/tắt DAC lặp trong idle. Không tắt/bật nguồn ampli vì chưa có chân shutdown ampli được xác nhận trên board.
+- Nếu ramp/drain tắt gặp lỗi vẫn cố disable và clamp LOW. Không thay UART/PWM/radar/watchdog/ADAS.
+- Khi boot với setting mute đã lưu: không enable DAC, GPIO26 được giữ LOW ngay từ task khởi tạo. Không bắt buộc nghe câu boot.
+- Test Silence có chủ đích tạm bật DAC phát128 rồi trở lại trạng thái theo setting; không dùng Silence để chứng minh DAC OFF. Chỉ đọc Mode Status khi kiểm tra hard mute.
+- API GET /api/voice thêm dac_enabled, gpio_low. Đây là trạng thái driver/cấu hình GPIO, không phải phép đo điện áp bằng thiết bị.
+
+File sửa: main/voice_manager.c, main/voice_manager.h, main/voice_http.c.
+Backup: D:\chat_lol\saoluu\cyd_hard_mute_20261203_201110
+94 hash nguồn/cấu hình bảo vệ so với mốc trước sửa audio vẫn nguyên. ESP-IDF5.5.0/LVGL9.5.0 và16 câu giữ nguyên.
+
+Kiểm thử native của hàm power thực:
+PASS actual power function: mute no repeated writes, 0->128 unmute ramp, 128->0 shutdown, DAC disable before GPIO26 clamp, repeat toggles, force-off on drain failure.
+
+Build cuối thành công, BIN 2535056 byte, app partition còn 610672 byte. Không nạp firmware trong lần thay đổi này. Chưa thử nghe hoặc đo GPIO26 trên phần cứng với bản mới.
+
+Cách thử:
+1.Nạp bản mới sau khi xác nhận đúng cổng:
+& D:\chat_lol\firmware\ESP32_CYD\flash_cyd.ps1 -Port COM10 -Confirmed
+2.Tắt giọng nói trong SETTING, hoặc volume0. Không gửi lệnh xe để thử.
+3.Đọc trạng thái:
+& D:\chat_lol\firmware\ESP32_CYD\scripts\voice_diagnostics.ps1 -Mode Status
+Mong đợi enabled=false (hoặc volume0), dac_enabled=false, gpio_low=true; không tăng mẫu mới sau khi ramp xong.
+4.Nghe xem tiếng rè còn không. Bật lại giọng nói để so sánh. Nếu tiếng rè vẫn còn ngay cả khi DAC OFF/GPIO LOW đã được xác nhận, cần tiếp tục kiểm tra nguồn, mass, ampli/loa hoặc đo tín hiệu; chưa kết luận linh kiện hỏng.

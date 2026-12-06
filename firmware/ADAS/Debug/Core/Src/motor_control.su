@@ -1,0 +1,15 @@
+../Core/Src/motor_control.c:30:6:TIM3_IRQHandler	16	static
+../Core/Src/motor_control.c:47:19:Motor_Init	40	static
+../Core/Src/motor_control.c:83:16:parse_percent	32	static
+../Core/Src/motor_control.c:102:9:Motor_OnLine	64	static
+../Core/Src/motor_control.c:204:6:Motor_SetDirect	32	static
+../Core/Src/motor_control.c:214:6:Motor_SetOverride	16	static
+../Core/Src/motor_control.c:219:9:Motor_GetOverride	4	static
+../Core/Src/motor_control.c:224:9:Motor_GetUserTargetSpeed	4	static
+../Core/Src/motor_control.c:229:6:Motor_SetUserTargetSpeed	16	static
+../Core/Src/motor_control.c:234:6:Motor_EmergencyStop	24	static
+../Core/Src/motor_control.c:250:16:clamp_percent	16	static
+../Core/Src/motor_control.c:255:13:AEB_LimitForwardPwm	40	static
+../Core/Src/motor_control.c:276:6:Motor_Process	56	static
+../Core/Src/motor_control.c:328:6:Motor_GetUserPair	24	static
+../Core/Src/motor_control.c:332:6:Motor_ResumeUser	24	static
