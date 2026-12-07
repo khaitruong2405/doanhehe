@@ -23,6 +23,7 @@ from .hinh_anh.lan_cong_v6 import BoundaryTracker
 from .hinh_anh.nhan_dien_lan_cong import detect_curved_lane
 from .giao_dien import ve_bieu_tuong
 from .hinh_anh.ldw_live import LiveLDW
+from adas_core.perf_logger import PerfCsvLogger
 # TOOL1_NAM_NHOM
 from .thanh_cong_cu import Toolbar
 
@@ -103,6 +104,7 @@ class GiaoDienTichHop(GiaoDienMoi):
             else:c.create_polygon(7,12,16,12,19,16,31,16,31,29,7,29,outline=TRANG,fill='',width=2)
             c.bind('<Button-1>',lambda e,f=fn:f());GoiY(c,label)
         self._live_ldw = LiveLDW()
+        self._perf = PerfCsvLogger("LDW")
         self._cv_ready = True
         self._dong_bo_doc()
         root.after(33,self._cv_tick)
@@ -279,8 +281,20 @@ class GiaoDienTichHop(GiaoDienMoi):
             self._cv_clear('Chờ ảnh mới — không xác định được làn / biên')
         result = self._live_ldw.result
         state = result[1] if result else 'LOST'
+        diag = (result[2] or {}) if result else {}
+        reason = diag.get("reason", "WAIT_FRESH_FRAME")
+        times = [t for t in self._live_ldw.process_times if time.monotonic()-t<=2]
+        rate = (len(times)-1)/(times[-1]-times[0]) if len(times)>1 and times[-1]>times[0] else 0.0
+        mode = "screen_cam" if getattr(self,"_simulation",None) is not None else "video" if testing else "real"
+        age = (time.monotonic()-result[0])*1000 if result else None
+        if age is not None and age>320: state="LOST";reason="STALE_FRAME"
+        if testing: state="TEST_LOCAL";reason="CYD_WARNING_DISABLED"
+        self._perf.log(mode=mode,cam_fps=getattr(self,"_camera_fps",0),proc_fps=rate,
+                       infer_ms=self._live_ldw.infer_ms,frame_age_ms=age,
+                       http_latency_ms=self._live_ldw.http_ms,
+                       conn_state="TEST_LOCAL" if testing else self._live_ldw.error or ("ACK" if self._live_ldw.ack_at and time.monotonic()-self._live_ldw.ack_at<1 else "NO_RECENT_ACK"),warn_state=state)
         if hasattr(self, '_ldw_info'):
-            self._ldw_info.configure(text=f'LDW: {state} | CYD: {self.cyd_ip or "--"} | {self._live_ldw.error or ""}')
+            self._ldw_info.configure(text=f'LDW: {state} | {reason} | pairs: {diag.get("observed_pairs", "--")} | LDW FPS: {rate:.1f} | CYD: {self.cyd_ip or "--"} | {self._live_ldw.error or ""}')
         self._root.after(33,self._cv_tick)
 
     def _cv_clear(self,reason):
@@ -416,7 +430,7 @@ class GiaoDienTichHop(GiaoDienMoi):
         import uuid
         folder=Path(__file__).resolve().parents[1]/'du_lieu_kiem_thu'/('ep_'+time.strftime('%Y%m%d_%H%M%S')+'_'+uuid.uuid4().hex[:6])
         try:
-            self._recorder=GhiDuLieu(folder,{'roi':self.cac_vung,'metric':self._metric_cfg,'vehicle_cm':{'length':26,'width':17.5,'track':13.5,'wheelbase':11.5,'camera_height':None,'camera_behind_front':20,'blind':None,'lane_width':27,'dash_length':10,'dash_gap':7},'body_mask':self._body_cfg,'lka_calibration':THONG_SO,'note':'Manual observation; CYD command telemetry only, not measured PWM. Camera height/blind unknown after relocation; camera behind front 20 cm user reported.'},cyd_ip=self.cyd_ip)
+            self._recorder=GhiDuLieu(folder,{'roi':self.cac_vung,'metric':self._metric_cfg,'vehicle_cm':{'length':26,'width':17.5,'track':13.5,'wheelbase':11.5,'camera_height':None,'camera_behind_front':20,'blind':None,'lane_width':27,'dash_length':10,'dash_gap':7},'body_mask':self._body_cfg,'note':'Manual observation; CYD command telemetry only, not measured PWM. Camera height/blind unknown after relocation; camera behind front 20 cm user reported.'},cyd_ip=self.cyd_ip)
         except Exception as exc:messagebox.showerror('Ghi dữ liệu',str(exc),parent=self._root);return
         self._vo.reset();self._map_observed.reset();self._moc_vach.reset();self._cv_key=None;self.ve_anh()
 

@@ -10,10 +10,6 @@ try:
 except ImportError:
     psutil = None
 
-try:
-    import torch
-except ImportError:
-    torch = None
 
 
 CSV_HEADERS = [
@@ -44,19 +40,21 @@ def sample_system_metrics(use_cuda: bool = False) -> dict:
         cpu_pct = float(psutil.cpu_percent(interval=None))
         ram_mb = float(psutil.Process().memory_info().rss) / (1024.0 * 1024.0)
 
-    gpu_pct = 0.0
-    vram_mb = 0.0
-    if use_cuda and torch is not None and torch.cuda.is_available():
+    gpu_pct = None
+    vram_mb = None
+    if use_cuda:
         try:
-            vram_mb = float(torch.cuda.memory_allocated(0)) / (1024.0 * 1024.0)
+            import torch
+            if torch.cuda.is_available():
+                vram_mb = float(torch.cuda.memory_allocated(0)) / (1024.0 * 1024.0)
         except Exception:
-            vram_mb = 0.0
+            pass
 
     return {
         "cpu_pct": round(cpu_pct, 1),
-        "gpu_pct": round(gpu_pct, 1),
+        "gpu_pct": round(gpu_pct, 1) if gpu_pct is not None else "",
         "ram_mb": round(ram_mb, 1),
-        "vram_mb": round(vram_mb, 1),
+        "vram_mb": round(vram_mb, 1) if vram_mb is not None else "",
     }
 
 
@@ -109,9 +107,9 @@ class PerfCsvLogger:
                 sys_m["vram_mb"],
                 round(cam_fps, 2),
                 round(proc_fps, 2),
-                round(infer_ms, 2),
-                round(frame_age_ms, 1),
-                round(http_latency_ms, 1),
+                round(infer_ms, 2) if infer_ms is not None else "",
+                round(frame_age_ms, 1) if frame_age_ms is not None else "",
+                round(http_latency_ms, 1) if http_latency_ms is not None else "",
                 round(cyd_resp_ms, 1),
                 conn_state,
                 warn_state,

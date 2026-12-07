@@ -2,7 +2,10 @@
 import copy
 import ctypes
 import http.client
-import winsound
+try:
+    import winsound
+except ImportError:
+    winsound = None
 import ipaddress
 import json
 import subprocess
@@ -104,11 +107,17 @@ def observed_bev_pairs(mask,cfg):
     return np.asarray(rows,dtype=float).reshape(-1,2,2)
 
 def analyze_frame(image,roi,cfg,body,white):
-    if not cfg or body is None:return "LOST",None
+    if not cfg or body is None:return "LOST",{"reason":"CALIBRATION_REQUIRED"}
+    if list(image.size)!=cfg["size"] or body.get("size")!=list(image.size):
+        return "LOST",{"reason":"CALIBRATION_SIZE_MISMATCH"}
     frame=cv2.cvtColor(np.asarray(image.convert("RGB")),cv2.COLOR_RGB2BGR)
     _,mask,_,_=extract(frame,roi,cfg,body,white)
     pairs=observed_bev_pairs(mask,cfg)
-    return classify_ground(pairs[:,0],pairs[:,1],np.ones(len(pairs),dtype=bool),cfg)
+    state, diag = classify_ground(pairs[:,0],pairs[:,1],np.ones(len(pairs),dtype=bool),cfg)
+    diag = dict(diag or {})
+    diag["observed_pairs"] = len(pairs)
+    diag["reason"] = "INSUFFICIENT_NEAR_PAIRS" if state=="LOST" and len(pairs)<3 else "GEOMETRY_UNCONFIRMED" if state=="LOST" else "CONFIRMED_GEOMETRY"
+    return state,diag
 
 class Confirm:
     def __init__(self):self.reset()
@@ -130,6 +139,7 @@ class LiveLDW:
         self.job=None;self.result=None;self.ip=None;self.config_id=None;self.last_stamp=None
         self.generation=0;self.sequence=0;self.client=uuid.uuid4().hex;self.key=None
         self.error="";self.last_log=None
+        self.process_times=[];self.infer_ms=None;self.http_ms=None;self.ack_at=None
         self.analysis_thread=threading.Thread(target=self._analysis,daemon=True,name="tool1-ldw-analysis")
         self.sender_thread=threading.Thread(target=self._sender,daemon=True,name="tool1-ldw-http")
         self.analysis_thread.start();self.sender_thread.start()
@@ -162,9 +172,14 @@ class LiveLDW:
                 gen,image,stamp,roi,cfg,body,white=self.job;self.job=None
             if gen!=previous:confirm.reset();previous=gen
             try:
+                started=time.monotonic()
                 side,diag=self.analyze(image,roi,cfg,body,white)
+                finished=time.monotonic()
+                with self.cv:
+                    self.infer_ms=(finished-started)*1000
+                    self.process_times=[t for t in self.process_times if finished-t<=2]+[finished]
             except Exception as exc:
-                side,diag="LOST",None
+                side,diag="LOST",{"reason":"ANALYSIS_ERROR"}
                 if str(exc)!=self.error:LOG.warning("LDW analysis: %s",exc)
                 self.error=str(exc)
             if not 0<=time.monotonic()-stamp<=FRAME_TTL:side="LOST";confirm.reset()
@@ -205,7 +220,7 @@ class LiveLDW:
         if now-getattr(self,"_last_lamp_poll",0.)<0.25:return
         self._last_lamp_poll=now
         try:
-            c=http.client.HTTPConnection(ip,82,timeout=.30)
+            c=http.client.HTTPConnection(ip,80,timeout=.30)
             try:
                 c.request("GET","/api/car/adas",headers={"Connection":"close"})
                 r=c.getresponse()
@@ -260,7 +275,9 @@ class LiveLDW:
                 self._poll_lamp(ip,now)
             if ip and (due or closed):
                 try:
+                    started=time.monotonic()
                     self._post(ip,state,stamp);self.error=""
+                    self.ack_at=time.monotonic();self.http_ms=(self.ack_at-started)*1000
                     if key!=last_key:LOG.warning("LDW %s -> CYD %s",state,ip)
                     last_key=key;last_frame=stamp
                 except Exception as exc:

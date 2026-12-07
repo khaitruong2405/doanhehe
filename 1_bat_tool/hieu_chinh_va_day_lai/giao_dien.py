@@ -496,6 +496,7 @@ class GiaoDien:
                 self.thoi_diem_anh = moc
                 rong, cao = anh.size
                 self.ve_anh()
+                self._camera_fps = fps
                 self.thong_so.configure(text=f'FPS nhận: {fps:.1f}  |  Độ phân giải gốc: {rong} × {cao}')
                 self.trang_thai.configure(text=f'Đang kết nối  |  IP: {self.ip}', fg=LUC)
         self.cua_so.after(33, self.cap_nhat)

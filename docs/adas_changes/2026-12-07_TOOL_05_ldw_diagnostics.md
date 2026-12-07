@@ -1,0 +1,3 @@
+# LDW diagnostics and measurements
+
+Observed UI 47–49.5 received FPS, 320x240, diagnostic OpenCV 4.2–5.3 ms (user screenshots). Metric LDW LOST despite candidate image lanes; no threshold relaxation. Add calibration mismatch, pair count, geometry reason, stale frame state and measured LDW analysis throughput (timestamps over two seconds). CSV records metric worker inference, frame age since laptop decode, HTTP round trip, camera receive FPS. Unknown metrics blank; do not import torch for LDW. Test-mode output remains local. Hardware validation pending. No firmware change. Display FPS and GPU utilization not measured yet.
