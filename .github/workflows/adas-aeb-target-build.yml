@@ -1,0 +1,52 @@
+name: ADAS AEB target firmware build
+on:
+  push:
+    branches: ['adas/ttc-safety-20261207']
+    paths:
+      - 'firmware/ADAS/**'
+      - 'firmware/ESP32_CYD/**'
+      - '.github/workflows/adas-aeb-target-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stm32:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM compiler
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - name: Cross-compile and link actual STM32 baseline and hybrid
+        run: |
+          python3 firmware/ADAS/tests/aeb_host_20261207/build_stm32.py --ttc 0
+          python3 firmware/ADAS/tests/aeb_host_20261207/build_stm32.py --ttc 1
+      - name: Check actual embedded browser JavaScript
+        run: python3 firmware/ADAS/tests/aeb_host_20261207/check_web_js.py
+  cyd:
+    runs-on: ubuntu-24.04
+    container: espressif/idf:v5.5
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate ephemeral CI-only configuration (not for flashing)
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json,secrets
+          from pathlib import Path
+          cfg=Path("mang_chung/config")
+          private=cfg/"private/cyd"
+          private.mkdir(parents=True,exist_ok=True)
+          (cfg/"wifi.bootstrap.json").write_text(json.dumps({"hotspot_ssid":"ADAS-CI-ONLY","hotspot_password":secrets.token_hex(12)}))
+          (cfg/"gateway.local.json").write_text(json.dumps({"token":secrets.token_hex(32)}))
+          (private/"wifi_token.txt").write_text(secrets.token_hex(32))
+          PY
+          openssl req -x509 -newkey rsa:2048 -keyout mang_chung/config/private/cyd/server_key.pem -out mang_chung/config/private/cyd/server_cert.pem -sha256 -days 1 -nodes -subj "/CN=adas-ci.invalid"
+      - name: Build actual ESP32-CYD firmware, no flash or artifact publication
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          idf.py -C firmware/ESP32_CYD -B /tmp/adas-cyd-ci build
