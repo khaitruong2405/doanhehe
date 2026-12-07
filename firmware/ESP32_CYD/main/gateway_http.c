@@ -1042,11 +1042,44 @@ static esp_err_t assist_trim_post_handler(httpd_req_t *req) {
     return httpd_resp_sendstr(req, reply);
 }
 
+/* Diagnostic echo only: never touches control state, UART or watchdog lease. */
+#if CONFIG_HTTPD_WS_SUPPORT
+static esp_err_t diag_ws_echo(httpd_req_t *req) {
+    if (req->method == HTTP_GET) return ESP_OK;
+    httpd_ws_frame_t frame = {0};
+    esp_err_t err = httpd_ws_recv_frame(req, &frame, 0);
+    if (err != ESP_OK) return err;
+    /* Fixed small binary frame; reject oversized or fragmented input. */
+    if (frame.len != 8U || frame.type != HTTPD_WS_TYPE_BINARY || !frame.final)
+        return ESP_ERR_INVALID_ARG;
+    uint8_t payload[8];
+    frame.payload = payload;
+    err = httpd_ws_recv_frame(req, &frame, sizeof(payload));
+    if (err != ESP_OK) return err;
+    return httpd_ws_send_frame(req, &frame);
+}
+#endif
+
+static esp_err_t diag_http_echo(httpd_req_t *req) {
+    if (req->content_len != 8U)
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Expected 8 bytes");
+    char payload[8];
+    size_t used = 0;
+    while (used < sizeof(payload)) {
+        int n = httpd_req_recv(req, payload + used, sizeof(payload) - used);
+        if (n <= 0) return ESP_FAIL;
+        used += (size_t)n;
+    }
+    httpd_resp_set_type(req, "application/octet-stream");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_send(req, payload, sizeof(payload));
+}
+
 esp_err_t gateway_http_start(void) {
     if (server) return ESP_OK;
     load_steer_trim();
     httpd_config_t cfg=HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = 20;
+    cfg.max_uri_handlers = 22;
     cfg.stack_size=8192; cfg.max_open_sockets=7; cfg.lru_purge_enable=true;
     cfg.recv_wait_timeout=4; cfg.send_wait_timeout=4;
     esp_err_t err=httpd_start(&server,&cfg);
@@ -1083,6 +1116,18 @@ esp_err_t gateway_http_start(void) {
         ESP_LOGW(TAG, "FCW HTTP registration failed: %s", esp_err_to_name(fcw_err));
     esp_err_t web_err=gateway_web_register(server);
     if (web_err != ESP_OK) ESP_LOGW(TAG,"Web camera or signals unavailable: %s",esp_err_to_name(web_err));
+    /* Register last so optional diagnostics cannot displace production routes. */
+    httpd_uri_t diag_http = {.uri="/api/diag/echo", .method=HTTP_POST, .handler=diag_http_echo};
+    esp_err_t diag_err = httpd_register_uri_handler(server, &diag_http);
+    if (diag_err != ESP_OK) ESP_LOGW(TAG, "Diagnostic HTTP unavailable: %s", esp_err_to_name(diag_err));
+#if CONFIG_HTTPD_WS_SUPPORT
+    httpd_uri_t diag_ws = {.uri="/api/diag/ws", .method=HTTP_GET, .handler=diag_ws_echo, .is_websocket=true};
+    diag_err = httpd_register_uri_handler(server, &diag_ws);
+    if (diag_err != ESP_OK) ESP_LOGW(TAG, "Diagnostic WS unavailable: %s", esp_err_to_name(diag_err));
+    else ESP_LOGI(TAG, "Diagnostic WS echo ready (no control authority)");
+#else
+    ESP_LOGW(TAG, "Diagnostic WS disabled: enable CONFIG_HTTPD_WS_SUPPORT");
+#endif
     ESP_LOGI(TAG,"CYD Web Dashboard + health service ready on port 80");
     return ESP_OK;
 
