@@ -84,6 +84,12 @@ static const uint8_t radar_sequence[] = {2U, 0U, 2U, 1U};
 static uint8_t radar_enabled;
 static uint8_t failures[RADAR_COUNT], outside_count[RADAR_COUNT];
 static uint32_t sample_ms[RADAR_COUNT];
+typedef enum { RANGE_UNKNOWN, RANGE_MEASURED, RANGE_PENDING, RANGE_NO_TARGET } RangeState;
+static RangeState range_state[RADAR_COUNT];
+static uint32_t range_limit(uint8_t i)
+{
+    return i==RADAR_CENTER_INDEX?RADAR_CENTER_FRESH_MS:RADAR_SIDE_FRESH_MS;
+}
 
 static void delay_us(uint32_t us)
 {
@@ -108,6 +114,8 @@ void Radar_Init(void)
         filters[i] = (RadarFilter){0};
         ttc_reset(i);
         failures[i] = outside_count[i] = 0U;
+        range_state[i] = RANGE_UNKNOWN;
+        sample_ms[i] = 0U;
         HAL_GPIO_WritePin(pins[i].trig_port, pins[i].trig_pin, GPIO_PIN_RESET);
         gpio.Pin = pins[i].trig_pin;
         gpio.Mode = GPIO_MODE_OUTPUT_PP;
@@ -163,11 +171,22 @@ static void publish(uint8_t index, uint32_t status, uint32_t echo_us)
         else if (raw > 400U) { status = 5U; raw = RADAR_NO_TARGET; }
     }
     if (status == 2U) diag_no_rise[index]++;
-    sample_ms[index] = HAL_GetTick();
+    uint32_t now = HAL_GetTick();
+    /* A confirmation streak cannot span a missing/stale measurement. */
+    if (now-sample_ms[index] > range_limit(index)) {
+        outside_count[index] = 0U;
+        filters[index] = (RadarFilter){0};
+        range_state[index] = RANGE_UNKNOWN;
+        radar_readings[index].distance_cm = RADAR_INVALID;
+    }
+    sample_ms[index] = now;
     ttc_sample(index, raw, sample_ms[index], status);
     if (status == 0U) {
         outside_count[index] = 0;
         failures[index] = 0;
+        /* Do not mix pre-transition measurements with a reacquired target. */
+        if (range_state[index] != RANGE_MEASURED) filters[index] = (RadarFilter){0};
+        range_state[index] = RANGE_MEASURED;
         radar_readings[index].valid_samples++;
         RadarFilter *f = &filters[index];
         if (f->used < 3U) { f->values[f->used++] = raw; }
@@ -182,14 +201,17 @@ static void publish(uint8_t index, uint32_t status, uint32_t echo_us)
         radar_readings[index].batches++;
     } else if (status == 5U) {
         failures[index]=0;
-        if (outside_count[index]<3U) outside_count[index]++;
-        if (outside_count[index]>=3U) {
+        if (outside_count[index]<RADAR_OUTSIDE_CONFIRM_COUNT) outside_count[index]++;
+        range_state[index] = RANGE_PENDING;
+        if (outside_count[index]>=RADAR_OUTSIDE_CONFIRM_COUNT) {
+            range_state[index] = RANGE_NO_TARGET;
             radar_readings[index].distance_cm=RADAR_NO_TARGET;
             radar_readings[index].last_update_ms=HAL_GetTick();
             filters[index]=(RadarFilter){0};
         }
     } else {
         outside_count[index]=0;
+        range_state[index] = RANGE_UNKNOWN;
         radar_readings[index].distance_cm=RADAR_INVALID;
         filters[index]=(RadarFilter){0};
     }
@@ -244,11 +266,17 @@ void Radar_Process(void)
 
 static uint32_t fresh_distance(uint8_t index)
 {
-    uint32_t limit=index==2U?RADAR_CENTER_FRESH_MS:RADAR_SIDE_FRESH_MS;
-    if ((radar_readings[index].valid_samples == 0U && radar_readings[index].distance_cm != RADAR_NO_TARGET) ||
-        (uint32_t)(HAL_GetTick() - radar_readings[index].last_update_ms) > limit)
+    uint32_t limit=range_limit(index);
+    uint32_t now=HAL_GetTick();
+    uint32_t d=radar_readings[index].distance_cm;
+    /* Measurement liveness and accepted-distance age are independent.
+       Pending long echoes do not renew or clear an old obstacle. */
+    if (range_state[index]==RANGE_UNKNOWN || now-sample_ms[index]>limit ||
+        now-radar_readings[index].last_update_ms>limit || d==RADAR_INVALID)
         return RADAR_INVALID;
-    return radar_readings[index].distance_cm;
+    if (range_state[index]==RANGE_PENDING && d==RADAR_NO_TARGET)
+        return RADAR_INVALID;
+    return d;
 }
 
 uint32_t Radar_Distance(uint8_t index) { return index < RADAR_COUNT ? fresh_distance(index) : RADAR_INVALID; }
@@ -315,6 +343,8 @@ void Radar_SetEnabled(uint8_t enable)
         filters[i] = (RadarFilter){0};
         ttc_reset(i);
         failures[i] = outside_count[i] = 0U;
+        range_state[i] = RANGE_UNKNOWN;
+        sample_ms[i] = 0U;
     }
     if (enable) {
         last_trigger_ms = HAL_GetTick() - RADAR_TRIGGER_PERIOD_MS;

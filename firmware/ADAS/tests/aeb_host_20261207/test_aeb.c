@@ -69,6 +69,26 @@ int main(void){
     assert(Radar_Distance(2)==RADAR_INVALID);Motor_Process();pair(0,0);assert(motor_aeb_test_state==3U);
     puts("PASS stale center fail-safe");
 
+    /* Transition: pending long echo must never renew an accepted range.
+       Three consecutive fresh completions recover the sentinel, not motion. */
+    reset_test();all(100);start(25);pair(-25,-25);
+    uint32_t accepted=radar_readings[0].last_update_ms;
+    mock_tick+=240U;publish(0,0,47240U);publish(1,0,5800U);publish(2,0,5800U);
+    assert(range_state[0]==RANGE_PENDING && Radar_Distance(0)==100U);
+    assert(radar_readings[0].last_update_ms==accepted);
+    mock_tick+=161U;cmd("AEBTEST:KEEP");Motor_Process();pair(0,0);
+    assert(motor_aeb_test_state==3U && radar_fault_mask==1U);
+    mock_tick+=79U;publish(0,0,47240U);
+    assert(Radar_Distance(0)==RADAR_INVALID);
+    mock_tick+=240U;publish(0,0,47240U);
+    assert(Radar_Distance(0)==RADAR_NO_TARGET);
+    cmd("AEBTEST:KEEP");Motor_Process();pair(0,0);
+    publish(0,0,5800U);assert(Radar_Distance(0)==100U);
+    publish(0,2,0);assert(Radar_Distance(0)==RADAR_INVALID);
+    publish(0,0,47240U);mock_tick+=401U;publish(0,0,47240U);
+    assert(outside_count[0]==1U && Radar_Distance(0)==RADAR_INVALID);
+    puts("PASS out-of-range confirmation, stale gap, reacquisition and no re-arm");
+
     reset_test();publish(2,0,25U*58U);mock_tick+=140U;publish(2,0,20U*58U);
     assert(radar_ttc_shadow[2].closing_mm_s==357);
     assert(radar_ttc_shadow[2].ttc_relative_ms==560U);

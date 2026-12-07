@@ -16,6 +16,7 @@
 #define RADAR_CENTER_FRESH_MS 300U
 #define RADAR_SIDE_FRESH_MS 400U
 #define RADAR_FRESH_MS RADAR_SIDE_FRESH_MS
+#define RADAR_OUTSIDE_CONFIRM_COUNT 3U
 typedef struct {
     uint32_t distance_cm;
     uint32_t raw_cm;
