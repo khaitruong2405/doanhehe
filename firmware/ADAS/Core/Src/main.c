@@ -66,11 +66,11 @@
 
 #define RADAR_TRIG_PORT     GPIOB
 
-#define RADAR_TRIG_PIN      GPIO_PIN_15
+#define RADAR_TRIG_PIN      GPIO_PIN_4
 
-#define RADAR_ECHO_PORT     GPIOA
+#define RADAR_ECHO_PORT     GPIOB
 
-#define RADAR_ECHO_PIN      GPIO_PIN_8
+#define RADAR_ECHO_PIN      GPIO_PIN_5
 
 /* 3 ?èn LED cảnh báo khoảng cách */
 

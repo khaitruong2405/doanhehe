@@ -8,7 +8,7 @@ typedef struct {
     uint16_t echo_pin;
 } RadarPin;
 static const RadarPin pins[RADAR_COUNT] = {
-    {GPIOB, GPIO_PIN_15, GPIOA, GPIO_PIN_8},
+    {GPIOB, GPIO_PIN_4, GPIOB, GPIO_PIN_5},
     {GPIOB, GPIO_PIN_10, GPIOB, GPIO_PIN_11},
     {GPIOB, GPIO_PIN_6, GPIOB, GPIO_PIN_7}
 };

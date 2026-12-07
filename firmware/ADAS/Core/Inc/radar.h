@@ -26,7 +26,7 @@ typedef struct {
     uint32_t last_update_ms;
     uint32_t batches;
 } RadarReading;
-/* All sensors face forward: 0 LEFT PB15/PA8; 1 RIGHT PB10/PB11; 2 CENTER PB6/PB7. */
+/* All sensors face forward: 0 LEFT PB4/PB5; 1 RIGHT PB10/PB11; 2 CENTER PB6/PB7. */
 extern volatile RadarReading radar_readings[RADAR_COUNT];
 /* Center-only TTC; side entries carry distance/timestamp only. UINT32_MAX = no estimate. */
 typedef struct {
