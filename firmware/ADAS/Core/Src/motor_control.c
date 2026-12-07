@@ -9,12 +9,10 @@ static volatile uint32_t requested_sequence = 0;
 /* F103_AEB_PWM_22_12 */
 static uint32_t applied_sequence = 0;
 static volatile uint8_t aeb_enabled = 1U;
-/* One-shot forward AEB test. KEEP never starts or re-arms motion. */
+/* Explicit-start forward AUTO. Legacy AEBTEST wire names are retained. KEEP never starts or re-arms motion. */
 volatile uint8_t motor_aeb_test_state; /* 0 idle, 1 active, 2 AEB, 3 fault, 4 STOP, 5 timeout */
 volatile uint8_t motor_aeb_test_detail, motor_aeb_test_pwm;
-static volatile uint32_t test_started_ms;
 static volatile uint8_t manual_aeb_latched;
-#define AEB_TEST_MAX_MS 15000U
 #define AEB_TEST_KEEP_MS 500U
 /* Candidate threshold for controlled AUTO experiments, NOT calibrated. */
 #define AEB_TTC_STOP_MS 600U
@@ -119,7 +117,14 @@ uint8_t Motor_OnLine(const char *line)
     const char *p;
 
     if (strcmp(line, "AEBTEST:KEEP") == 0) {
-        if (motor_auto_mode && motor_aeb_test_state == 1U) command_ms = HAL_GetTick();
+        /* An expired lease cannot be revived by a delayed KEEP, even
+           before Motor_Process has observed the timeout. */
+        irq_state = __get_PRIMASK();
+        __disable_irq();
+        uint32_t now = HAL_GetTick();
+        if (motor_auto_mode && motor_aeb_test_state == 1U &&
+            now-command_ms <= AEB_TEST_KEEP_MS) command_ms = now;
+        __set_PRIMASK(irq_state);
         return 1U;
     }
     if (strncmp(line, "AEBTEST:START:", 14U) == 0) {
@@ -133,7 +138,7 @@ uint8_t Motor_OnLine(const char *line)
         left = right = -pwm;
         user_pair = requested_pair = (uint32_t)(uint16_t)left | ((uint32_t)(uint16_t)right << 16U);
         user_target_speed = left;
-        command_ms = test_started_ms = HAL_GetTick();
+        command_ms = HAL_GetTick();
         motor_aeb_test_state = 1U;
         motor_aeb_test_detail = 0U;
         motor_aeb_test_pwm = (uint8_t)pwm;
@@ -358,7 +363,7 @@ void Motor_Process(void)
     uint32_t now = HAL_GetTick();
     if (motor_auto_mode && motor_aeb_test_state == 1U &&
         (!aeb_enabled || !adas_sensor_guard_enabled ||
-         now - command_ms > AEB_TEST_KEEP_MS || now - test_started_ms > AEB_TEST_MAX_MS)) {
+         now - command_ms > AEB_TEST_KEEP_MS)) {
         uint8_t reason = (!aeb_enabled || !adas_sensor_guard_enabled) ? 3U : 5U;
         Motor_EmergencyStop(); motor_aeb_test_state = reason;
         motor_aeb_test_detail = reason==3U?4U:6U;
@@ -386,7 +391,7 @@ void Motor_Process(void)
                     if (left == 0 && right == 0) {reason=2U;detail=1U;}
                 }
 #if AEB_TTC_ACTUATION
-                /* Additional stop only in the bounded AUTO test. Use the larger
+                /* Additional stop only in explicit-start AUTO. Use the larger
                  * requested forward PWM so slowing does not shrink the TTC envelope. */
                 if (motor_auto_mode && !reason) {
                     int16_t rl=(int16_t)(pair & 0xFFFFU), rr=(int16_t)(pair >> 16U);

@@ -53,9 +53,15 @@ int main(void){
     puts("PASS echo fault and AEB OFF");
 
     reset_test();all(60);start(20);pair(-20,-20);
-    for(unsigned i=0;i<150;i++){mock_tick+=100U;all(60);cmd("AEBTEST:KEEP");Motor_Process();pair(-20,-20);}
-    mock_tick+=100U;all(60);cmd("AEBTEST:KEEP");Motor_Process();pair(0,0);assert(motor_aeb_test_state==5U);
-    puts("PASS 15 s hard limit");
+    for(unsigned i=0;i<600;i++){
+        mock_tick+=100U;all(60);cmd("AEBTEST:KEEP");Motor_Process();
+        pair(-20,-20);assert(motor_aeb_test_state==1U);
+    }
+    /* A late KEEP must not revive an expired lease even before processing. */
+    mock_tick+=501U;all(60);cmd("AEBTEST:KEEP");Motor_Process();
+    pair(0,0);assert(motor_aeb_test_state==5U);
+    cmd("AEBTEST:KEEP");Motor_Process();pair(0,0);
+    puts("PASS 60 s continuous AUTO, expired lease and no re-arm");
 
     reset_test();all(12);cmd("M:-40,-40");Motor_Process();pair(0,0);
     Radar_Init();all(60);cmd("M:-40,-40");Motor_Process();pair(0,0);

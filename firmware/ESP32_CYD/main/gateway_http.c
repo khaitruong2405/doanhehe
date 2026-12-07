@@ -65,7 +65,7 @@ static bool s_mode_manual = true;
 static uint32_t s_auto_epoch;
 static uint32_t s_auto_entered_ms;
 static bool s_auto_has_command;
-/* AUTO AEB test has no lane authority. Browser lease is tied to the START ID. */
+/* Continuous forward AUTO has no lane authority. Browser lease is tied to the START ID. Legacy AEBTEST wire names retained. */
 static int64_t s_test_session;
 static uint32_t s_test_start_ms, s_test_keep_ms, s_test_tx_ms;
 static bool s_test_seen_active;
@@ -347,7 +347,7 @@ static bool auto_lease_refresh(double session) {
     uint32_t now=(uint32_t)(esp_timer_get_time()/1000ULL);
     if (s_test_session!=0 && !s_mode_manual &&
         session==(double)s_test_session &&
-        now-s_test_keep_ms<=500U && now-s_test_start_ms<=15000U) {
+        now-s_test_keep_ms<=500U) {
         s_test_keep_ms=now;
         accepted=true;
     }
@@ -440,7 +440,7 @@ static esp_err_t car_control_handler(httpd_req_t *req) {
     if (speed > 100) speed = 100;
 
     char cmd[48];
-    /* An active one-shot test accepts only STOP or its own lease refresh. */
+    /* An active AUTO session accepts only STOP or its own lease refresh. */
     portENTER_CRITICAL(&state_lock);
     bool test_busy=s_test_session != 0;
     portEXIT_CRITICAL(&state_lock);
@@ -1225,7 +1225,6 @@ void gateway_auto_watchdog_check(void) {
             now-snap.aeb_test_ms > 350U) reason="ECU_OR_AEB_FAULT";
         else if (s_test_seen_active && snap.aeb_test_state==2U) reason="AEB_STOP";
         else if (s_test_seen_active && snap.aeb_test_state==3U) reason="SENSOR_FAULT";
-        else if (now-s_test_start_ms > 15000U) reason="AUTO_TEST_LIMIT";
         else if (now-s_test_keep_ms > 500U) reason="AUTO_WATCHDOG";
         else if (snap.aeb_test_state == 1U) s_test_seen_active=true;
         else if (s_test_seen_active || now-s_test_start_ms > 500U) {
