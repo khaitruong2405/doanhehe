@@ -1,5 +1,5 @@
 import unittest
-from radar_isolation import TAG, FINAL, decode, summary, startup_ready, default_output, require_zero_pwm
+from radar_isolation import TAG, FINAL, decode, summary, startup_ready, default_output, require_zero_pwm, BootClock
 
 class TestIsolation(unittest.TestCase):
     def test_modes_and_counters(self):
@@ -50,6 +50,34 @@ class TestIsolation(unittest.TestCase):
             require_zero_pwm(d|{"applied_left":None,"applied_right":1})
         with self.assertRaisesRegex(ValueError,"fresh zero-PWM"):
             require_zero_pwm(d|{"aeb_test_valid":False})
+    def test_tick_outlier_from_field_capture(self):
+        def live(*ticks):
+            return [[0,0,x]+[0]*10 for x in ticks]
+        clock=BootClock(0,live(4900,5000,5100))
+        previous=decode(1,[TAG|1,1,18661,999,999,999,2,0,0,0,0,0,0])
+        current=clock.check_live(14.031,live(19061,19161,19361))
+        bad=previous|{"tick_ms":59261}
+        with self.assertRaisesRegex(ValueError,"timestamp outlier"):
+            clock.check_tagged(14.031,current,bad,previous)
+        current=clock.check_live(14.625,live(19661,59261,19861))
+        clock.check_tagged(14.625,current,previous|{"tick_ms":19861},previous)
+        with self.assertRaisesRegex(RuntimeError,"reset/regression"):
+            clock.check_live(15,live(200,300,400))
+
+    def test_final_snapshot_and_counter_guard(self):
+        def live(*ticks):
+            return [[0,0,x]+[0]*10 for x in ticks]
+        clock=BootClock(0,live(4900,5000,5100))
+        current=clock.check_live(72,live(76800,77000,77200))
+        row=decode(0,[TAG|FINAL|1,1,75000,312,312,312,0,18096,30,214,184,0,0])
+        clock.check_tagged(72,current,row,None)
+        with self.assertRaisesRegex(ValueError,"impossible counters"):
+            clock.check_tagged(72,current,row|{"attempts":999},None)
+        with self.assertRaisesRegex(ValueError,"counter regression"):
+            clock.check_tagged(72,current,row|{"valid":183},row)
+        with self.assertRaisesRegex(ValueError,"out-of-order"):
+            clock.check_tagged(72,current,row|{"tick_ms":74999},row)
+
     def test_inconsistent_counts(self):
         d=decode(0,[TAG|FINAL|1,1,100,999,999,401,5,47000,10,2,0,0,0])
         with self.assertRaises(ValueError): summary(d)

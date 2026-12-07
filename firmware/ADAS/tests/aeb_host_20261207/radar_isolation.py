@@ -5,6 +5,7 @@ import csv
 from datetime import datetime
 import ipaddress
 import json
+from statistics import median
 import time
 import urllib.request
 from pathlib import Path
@@ -88,6 +89,63 @@ def startup_ready(data):
     except (KeyError, TypeError, ValueError, IndexError, RuntimeError):
         return False
 
+class BootClock:
+    """Independent PC monotonic anchor and two-channel live tick consensus.
+
+    Tolerances apply ONLY to diagnostic transport, never to motor/radar safety.
+    Legacy CYD live cache expires at 1500 ms; final snapshot is frozen for 3 s.
+    """
+    LIVE_WINDOW_MS = 2500
+    FINAL_WINDOW_MS = 4500
+    CONSENSUS_MS = 1500
+
+    def __init__(self, pc_s, live):
+        self.pc_s = pc_s
+        self.tick = self.last_live = median(row[2] for row in live)
+
+    def check_live(self, pc_s, live):
+        predicted = self.tick + 1000 * (pc_s-self.pc_s)
+        ticks = sorted(row[2] for row in live
+                       if isinstance(row,list) and len(row)==13
+                       and row[0]==row[1]==0 and type(row[2]) is int
+                       and 0<=row[2]<=0xffffffff)
+        plausible = [x for x in ticks if abs(x-predicted)<=self.LIVE_WINDOW_MS]
+        if len(plausible)>=2 and plausible[-1]-plausible[0]<=self.CONSENSUS_MS:
+            current = median(plausible)
+            if current < self.last_live-self.CONSENSUS_MS:
+                raise RuntimeError("STM32 live clock reset/regression confirmed")
+            self.last_live = max(self.last_live,current)
+            return current
+        older = [x for x in ticks if x < self.last_live-self.CONSENSUS_MS
+                 and x < predicted-self.LIVE_WINDOW_MS]
+        if any(b-a<=self.CONSENSUS_MS for a,b in zip(older,older[1:])):
+            raise RuntimeError("STM32 live clock reset/regression confirmed by multiple channels")
+        raise ValueError(f"live clock consensus unavailable: ticks={ticks}, expected={predicted:.0f}")
+
+    def check_tagged(self, pc_s, current, d, previous):
+        tick = d["tick_ms"]
+        predicted = self.tick + 1000*(pc_s-self.pc_s)
+        past = self.FINAL_WINDOW_MS if d["final"] else self.LIVE_WINDOW_MS
+        if not (predicted-past<=tick<=predicted+self.LIVE_WINDOW_MS and
+                current-past<=tick<=current+self.CONSENSUS_MS):
+            raise ValueError(f"rejected timestamp outlier: {d['sensor']} tick={tick}, live={current:.0f}, expected={predicted:.0f}")
+        if previous is not None:
+            if tick < previous["tick_ms"]:
+                raise ValueError(f"rejected out-of-order snapshot: {d['sensor']} {previous['tick_ms']} -> {tick}")
+            if previous["stage"]==d["stage"]:
+                if previous["final"] and not d["final"]:
+                    raise ValueError("rejected live snapshot after final")
+                if any(d[k]<previous[k] for k in ("attempts","valid","outside","no_rise","no_fall")):
+                    raise ValueError(f"rejected counter regression: {d['sensor']}")
+        # Completed counters cannot exceed attempts; one echo can be in flight.
+        n=d["attempts"]
+        if (sum(d[k] for k in ("valid","outside","no_rise","no_fall"))>n
+                or (not d["enabled"] and n!=0)
+                or n>(430 if d["sensor"]=="CENTER" else 215)):
+            raise ValueError(f"rejected impossible counters: {d['sensor']} attempts={n}")
+        if d["final"]:
+            summary(d)
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("ip")
@@ -109,7 +167,8 @@ def main():
     finals={}
     expected=1
     seen_live=set()
-    last_tick={}
+    last_rows={}
+    clock=None
     begin=time.monotonic()
     armed=False
     print("Output:",a.out,flush=True)
@@ -128,22 +187,25 @@ def main():
                 if not armed:
                     if startup_ready(data):
                         armed=True
+                        clock=BootClock(t,data["radar_diag"][0])
                         print("Fresh boot warmup confirmed; do not reset F103.",flush=True)
                     else:
                         raise ValueError("waiting for fresh boot warmup (reset before launching)")
+                current=clock.check_live(t,data["radar_diag"][0])
                 for i,row in enumerate(data["radar_diag"][1]):
                     d=decode(i,row)
                     if d is None or d["stage"]!=expected:
+                        continue
+                    try:
+                        clock.check_tagged(t,current,d,last_rows.get(i))
+                    except ValueError as e:
+                        writer.writerow(d|{"pc_s":round(t-begin,3),"error":str(e)})
                         continue
                     if not d["final"]:
                         seen_live.add((expected,i))
                     if (expected,i) not in seen_live:
                         continue
-                    if d["tick_ms"]<last_tick.get(i,0):
-                        writer.writerow({"pc_s":round(t-begin,3),"error":
-                            f"STM32 tick regressed: {SENSORS[i]} {last_tick[i]} -> {d['tick_ms']}"})
-                        raise RuntimeError("STM32 tick regressed; reset F103, wait 3 seconds, start new capture")
-                    last_tick[i]=d["tick_ms"]
+                    last_rows[i]=d
                     live=data["radar_diag"][0][i]
                     # The legacy live age belongs to a different frame; do not
                     # mix it with the frozen snapshot or a different tick.
@@ -158,9 +220,11 @@ def main():
                 if all((expected,i) in finals for i in range(3)):
                     ticks={finals[expected,i]["tick_ms"] for i in range(3)}
                     if len(ticks)!=1:
-                        raise RuntimeError("incoherent final snapshot")
-                    print(f"{MODES[expected][0]} complete",flush=True)
-                    expected+=1
+                        writer.writerow({"pc_s":round(t-begin,3),"error":
+                            f"incoherent final snapshot; awaiting retransmission: {sorted(ticks)}"})
+                    else:
+                        print(f"{MODES[expected][0]} complete",flush=True)
+                        expected+=1
             except RuntimeError as e:
                 writer.writerow({"pc_s":round(t-begin,3),"error":str(e)})
                 f.flush()
