@@ -3,9 +3,9 @@
 #include "stm32f1xx_hal.h"
 #define RADAR_COUNT 3U
 #define RADAR_CENTER_INDEX 2U
-/* Experimental 60 ms trigger spacing; override to 70 for baseline. */
+/* Bench A/B trial: 70 ms trigger spacing; override to 60 for comparison. */
 #ifndef RADAR_TRIGGER_PERIOD_MS
-#define RADAR_TRIGGER_PERIOD_MS 60U
+#define RADAR_TRIGGER_PERIOD_MS 70U
 #endif
 #if RADAR_TRIGGER_PERIOD_MS < 60U
 #error Radar trigger spacing below experimental minimum
