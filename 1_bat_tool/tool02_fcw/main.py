@@ -23,7 +23,8 @@ from adas_core.perf_logger import PerfCsvLogger
 from tool_camera import Camera
 from adas_core.tool_protocol import pairing_key, exchange
 from .network import FCWNetwork
-from .screen import gallery_paths, load_points, save_points, rectify, validate_points
+from .screen import gallery_paths, load_points, load_aspect, save_points, rectify, validate_points
+from .screen_dialog import ScreenDialog
 
 
 MODEL_PATH = Path(__file__).resolve().parents[1] / "hieu_chinh_va_day_lai/yolo/Model/autonomous_vehicle.pt"
@@ -79,6 +80,8 @@ class FCWWindow(tk.Tk):
         self._screen_original = None
         self._screen_config = Path(__file__).resolve().parents[2] / 'data_chay/fcw_screen.local.json'
         self._screen_points = load_points(self._screen_config)
+        self._screen_aspect = load_aspect(self._screen_config)
+        self._screen_dialog = None
         self._cap = None
         self._cam = None
         self._device = select_device()
@@ -135,7 +138,7 @@ class FCWWindow(tk.Tk):
         button("risk","risk","Hiện vùng nguy cơ FCW",self._toggle_zone)
         button("image","image","Thử ảnh mẫu",self._pick_image)
         button("video","video","Thêm video test",self._pick_video)
-        button("screen_cam","mo_phong","Test Camera quay màn hình",lambda:self._set_mode("screen_cam"))
+        button("screen_cam","mo_phong","Test Camera quay màn hình",self._open_screen)
         button("save","luu","Lưu ảnh đang hiển thị",self._save_image,"right")
         for key,title in (("goc","Kích thước gốc"),("day","Lấp đầy"),("vua","Vừa khung")):
             button(key,key,title,lambda k=key:self._set_view(k),"right")
@@ -264,45 +267,22 @@ class FCWWindow(tk.Tk):
         self._screen_points=None
         self._invalidate_screen()
 
+    def _open_screen(self):
+        self._set_mode("screen_cam")
+        self._calibrate_screen()
+
     def _calibrate_screen(self):
-        if self._mode.get()!="screen_cam" or self._screen_original is None or time.monotonic()-self._last_input_at>.6:
-            messagebox.showinfo("Phối cảnh","Chờ ảnh camera màn hình hợp lệ")
+        if self._mode.get()!="screen_cam":return
+        if self._screen_dialog is not None:
+            self._screen_dialog.win.lift()
             return
-        rgb=self._screen_original.copy()
-        im=Image.fromarray(rgb)
-        im.thumbnail((min(900,max(200,self.winfo_screenwidth()-100)),min(650,max(150,self.winfo_screenheight()-200))))
-        w,h=im.size
-        if min(w,h)<2:return
-        dlg=tk.Toplevel(self);dlg.title("Chọn 4 góc: TL → TR → BR → BL")
-        dlg.transient(self);dlg.grab_set()
-        tk.Label(dlg,text="Chọn trên trái → trên phải → dưới phải → dưới trái").pack()
-        cv=tk.Canvas(dlg,width=w,height=h,highlightthickness=0)
-        cv.pack()
-        photo=ImageTk.PhotoImage(im,master=dlg)
-        cv.create_image(0,0,image=photo,anchor="nw")
-        points=[]
-        def click(e):
-            if len(points)>=4 or not (0<=e.x<w and 0<=e.y<h):return
-            points.append([e.x/(w-1),e.y/(h-1)])
-            cv.create_oval(e.x-4,e.y-4,e.x+4,e.y+4,fill="lime",tags="points")
-            cv.create_text(e.x+10,e.y+10,text=str(len(points)),fill="yellow",tags="points")
-        def reset():
-            points.clear();cv.delete("points")
-        def apply():
-            try:
-                p=validate_points(points).tolist()
-                save_points(self._screen_config,p)
-            except (ValueError,OSError) as exc:
-                messagebox.showerror("Phối cảnh",str(exc),parent=dlg);return
-            self._screen_points=p
-            self._invalidate_screen()
-            dlg.destroy()
-        cv.bind("<Button-1>",click)
-        bar=tk.Frame(dlg);bar.pack()
-        tk.Button(bar,text="Chọn lại",command=reset).pack(side="left")
-        tk.Button(bar,text="Lưu và áp dụng",command=apply).pack(side="left")
-        tk.Button(bar,text="Hủy",command=dlg.destroy).pack(side="left")
-        self.wait_window(dlg)
+        self._screen_dialog=ScreenDialog(self)
+
+    def _apply_screen(self, points, aspect):
+        save_points(self._screen_config,points,aspect)
+        self._screen_points=points
+        self._screen_aspect=aspect
+        self._invalidate_screen()
 
     def _save_image(self):
         if self._shown is None:return
@@ -354,6 +334,7 @@ class FCWWindow(tk.Tk):
     def _on_mode_change(self):
         if self._last_real:
             self._net.clear(DEFAULTS['cyd_host'],self._epoch+1)
+        if self._screen_dialog is not None:self._screen_dialog.close()
         self._release_sources()
         self._epoch += 1
         self._worker.discard_pending()
@@ -429,7 +410,7 @@ class FCWWindow(tk.Tk):
             self._last_input_at=stamp
             if mode=="screen_cam":
                 self._screen_original=rgb.copy()
-                if self._screen_points is not None:rgb=rectify(rgb,self._screen_points)
+                if self._screen_points is not None:rgb=rectify(rgb,self._screen_points,self._screen_aspect)
             self._raw=rgb
             self._worker.submit(rgb,source=(self._epoch,stamp))
         result,error=self._worker.snapshot()
@@ -473,6 +454,7 @@ class FCWWindow(tk.Tk):
 
     def _on_close(self):
         self._stop = True
+        if self._screen_dialog is not None:self._screen_dialog.close()
         self._net.close(DEFAULTS["cyd_host"] if self._last_real else None,self._epoch+1)
         self._release_sources()
         self._worker.stop()
