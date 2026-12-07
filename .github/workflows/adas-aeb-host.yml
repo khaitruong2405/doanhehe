@@ -1,0 +1,17 @@
+name: ADAS AEB host regression
+on:
+  push:
+    branches: ['adas/ttc-safety-20261207']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  aeb-host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run actual AEB C sources with mock HAL
+        run: sh firmware/ADAS/tests/aeb_host_20261207/run.sh
+      - name: Check read-only capture syntax
+        run: python3 -m py_compile firmware/ADAS/tests/aeb_host_20261207/aeb_capture.py
