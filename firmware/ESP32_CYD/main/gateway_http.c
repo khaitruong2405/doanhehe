@@ -229,7 +229,7 @@ static esp_err_t index_handler(httpd_req_t *req) {
 static esp_err_t status_handler(httpd_req_t *req) {
     gateway_snapshot_t snap;
     gateway_state_snapshot(&snap);
-    enum { status_capacity = 2048 };
+    enum { status_capacity = 3328 };
     static char buf[status_capacity];
     portENTER_CRITICAL(&state_lock);
     float st_req = g_steering_requested;
@@ -273,6 +273,33 @@ static esp_err_t status_handler(httpd_req_t *req) {
         used+=n;
     }
     ttc_json[used++]=']';ttc_json[used]=0;
+    /* Diagnostic arrays are null until received, or when RX stale.
+       Fault generations can arrive on different frames; compare seq across rows. */
+    static char radar_diag_json[1024];
+    size_t du=0;
+    radar_diag_json[du++]='[';
+    for (unsigned k=0;k<2U;++k) {
+        if(k) radar_diag_json[du++]=',';
+        radar_diag_json[du++]='[';
+        for(unsigned i=0;i<3U;++i) {
+            if(i) radar_diag_json[du++]=',';
+            if(!snap.ecu_online || !snap.radar_diag_rx[k][i] ||
+               ttc_now-snap.radar_diag_rx[k][i]>1500U) {
+                memcpy(radar_diag_json+du,"null",4);du+=4;continue;
+            }
+            radar_diag_json[du++]='[';
+            for(unsigned j=0;j<13U;++j) {
+                int n=snprintf(radar_diag_json+du,sizeof(radar_diag_json)-du,"%s%lu",
+                    j?",":"",(unsigned long)snap.radar_diag[k][i][j]);
+                if(n<0 || (size_t)n>=sizeof(radar_diag_json)-du-8U)
+                    return httpd_resp_send_err(req,HTTPD_500_INTERNAL_SERVER_ERROR,"Radar diagnostic overflow");
+                du+=(size_t)n;
+            }
+            radar_diag_json[du++]=']';
+        }
+        radar_diag_json[du++]=']';
+    }
+    radar_diag_json[du++]=']';radar_diag_json[du]=0;
     char web_metadata[256];
     gateway_web_metadata(web_metadata, sizeof(web_metadata));
     char adas_meta[384],speaker_meta[128];
@@ -284,7 +311,7 @@ static esp_err_t status_handler(httpd_req_t *req) {
              "\"distance_cm\":%d,\"rear_cm\":-1,\"alert\":false,\"trim\":%d,\"ecu_online\":%s,\"radar_clear\":%s,"
              "\"radar_no_target_value\":401,\"radar_left_cm\":%d,\"radar_right_cm\":%d,\"radar_center_cm\":%d,"
              "\"rx_frames\":%lu,\"invalid_frames\":%lu,"
-             "\"requested_mode\":\"%s\",\"motion_state\":\"%s\",\"auto_stop_reason\":\"%s\",\"aeb_test_state\":%u,\"aeb_test_detail\":%u,\"aeb_test_pwm\":%u,\"aeb_test_valid\":%s,\"aeb_ttc_actuation\":%s,\"applied_left\":%d,\"applied_right\":%d,\"ttc\":%s,\"web\":%s,\"adas\":%s,\"speaker\":%s}",
+             "\"requested_mode\":\"%s\",\"motion_state\":\"%s\",\"auto_stop_reason\":\"%s\",\"aeb_test_state\":%u,\"aeb_test_detail\":%u,\"aeb_test_pwm\":%u,\"aeb_test_valid\":%s,\"aeb_ttc_actuation\":%s,\"applied_left\":%d,\"applied_right\":%d,\"ttc\":%s,\"radar_diag\":%s,\"web\":%s,\"adas\":%s,\"speaker\":%s}",
              st_req, st_eff, th_cmd, h_cmd, ml, mr,
              (unsigned long)cid, (unsigned long)cts,
              csrc, cmode, cvalid ? "true" : "false", (unsigned long)s_auto_epoch,
@@ -297,7 +324,7 @@ static esp_err_t status_handler(httpd_req_t *req) {
              auto_stop_reason, (unsigned)snap.aeb_test_state, (unsigned)snap.aeb_test_detail,
              (unsigned)snap.aeb_test_pwm, snap.ecu_online && snap.aeb_test_ms && ttc_now-snap.aeb_test_ms<=350U?"true":"false",
              snap.aeb_ttc_actuation?"true":"false", snap.applied_left, snap.applied_right,
-             ttc_json, web_metadata, adas_meta, speaker_meta);
+             ttc_json, radar_diag_json, web_metadata, adas_meta, speaker_meta);
     if (length < 0 || length >= status_capacity) {
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Status overflow");
     }

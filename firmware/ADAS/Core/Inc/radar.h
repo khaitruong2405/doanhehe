@@ -46,6 +46,17 @@ void Radar_Init(void);
 void Radar_Process(void);
 void Radar_SetEnabled(uint8_t enable);
 uint32_t Radar_FrontDistance(void);
+uint32_t Radar_FrontDistanceWithMask(uint8_t *invalid_mask);
+/* Read-only diagnostic snapshot; indices LEFT, RIGHT, CENTER. */
+typedef struct {
+    uint32_t tick, effective_cm, stored_cm, raw_cm, status, echo_us, age_ms;
+    uint32_t attempts, valid_samples, no_rise, no_fall;
+} RadarDiagnostic;
+extern RadarDiagnostic radar_fault_diag[RADAR_COUNT];
+extern uint32_t radar_fault_seq;
+extern uint8_t radar_fault_mask;
+RadarDiagnostic Radar_Diagnostic(uint8_t index);
+void Radar_RecordFault(uint8_t invalid_mask);
 uint32_t Radar_SafetyDistance(void);
 uint32_t Radar_Distance(uint8_t index);
 uint32_t Radar_RearDistance(void);

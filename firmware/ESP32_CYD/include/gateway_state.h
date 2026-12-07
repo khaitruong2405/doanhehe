@@ -28,6 +28,10 @@ typedef struct {
     int applied_left, applied_right;
     uint32_t aeb_test_ms;
     gateway_ttc_sample_t ttc[3];
+    /* RDIAG values: seq, mask, tick, effective, stored, raw, status, echo,
+       age, attempts, valid, no_rise, no_fall. Local receive time is separate. */
+    uint32_t radar_diag[2][3][13];
+    uint32_t radar_diag_rx[2][3];
     uint32_t rx_frames;
     uint32_t tx_frames;
     uint32_t invalid_frames;

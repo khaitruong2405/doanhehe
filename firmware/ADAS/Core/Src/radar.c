@@ -69,6 +69,10 @@ void Radar_TtcShadowUpdate(uint16_t pwm)
 volatile uint32_t radar_diag_complete[RADAR_COUNT], radar_diag_no_fall[RADAR_COUNT];
 volatile uint32_t radar_diag_high_us[RADAR_COUNT], radar_diag_max_echo_us[RADAR_COUNT];
 static RadarFilter filters[RADAR_COUNT];
+static uint32_t diag_no_rise[RADAR_COUNT];
+RadarDiagnostic radar_fault_diag[RADAR_COUNT];
+uint32_t radar_fault_seq;
+uint8_t radar_fault_mask;
 static volatile uint8_t phase; /* 0 idle, 1 awaiting rise, 2 high, 3 complete */
 static volatile uint8_t active;
 static volatile uint32_t rise_cycles, width_cycles;
@@ -158,6 +162,7 @@ static void publish(uint8_t index, uint32_t status, uint32_t echo_us)
         if (raw < 2U) status = 4U;
         else if (raw > 400U) { status = 5U; raw = RADAR_NO_TARGET; }
     }
+    if (status == 2U) diag_no_rise[index]++;
     sample_ms[index] = HAL_GetTick();
     ttc_sample(index, raw, sample_ms[index], status);
     if (status == 0U) {
@@ -259,14 +264,36 @@ uint32_t Radar_SafetyDistance(void)
     return nearest;
 }
 
-uint32_t Radar_FrontDistance(void)
+uint32_t Radar_FrontDistanceWithMask(uint8_t *invalid_mask)
 {
     uint32_t a = fresh_distance(0), b = fresh_distance(1), c = fresh_distance(2);
-    if (a == RADAR_INVALID || b == RADAR_INVALID || c == RADAR_INVALID) return RADAR_INVALID;
+    uint8_t mask = (a == RADAR_INVALID ? 1U : 0U) |
+                   (b == RADAR_INVALID ? 2U : 0U) |
+                   (c == RADAR_INVALID ? 4U : 0U);
+    if (invalid_mask) *invalid_mask = mask;
+    if (mask) return RADAR_INVALID;
     uint32_t nearest = a < b ? a : b;
     nearest = nearest < c ? nearest : c;
     uint32_t safety=Radar_SafetyDistance();
     return safety < nearest ? safety : nearest;
+}
+uint32_t Radar_FrontDistance(void) { return Radar_FrontDistanceWithMask(0); }
+
+RadarDiagnostic Radar_Diagnostic(uint8_t i)
+{
+    RadarReading r = radar_readings[i];
+    uint32_t tick = HAL_GetTick();
+    return (RadarDiagnostic){tick, fresh_distance(i), r.distance_cm, r.raw_cm,
+        r.status, r.echo_us, tick-r.last_update_ms, r.attempts, r.valid_samples,
+        diag_no_rise[i], radar_diag_no_fall[i]};
+}
+
+void Radar_RecordFault(uint8_t invalid_mask)
+{
+    radar_fault_mask = invalid_mask;
+    for (uint8_t i=0; i<RADAR_COUNT; ++i)
+        radar_fault_diag[i] = Radar_Diagnostic(i);
+    if (++radar_fault_seq == 0U) ++radar_fault_seq;
 }
 /* No rear sensor installed: never authorize reversing from a front reading. */
 uint32_t Radar_RearDistance(void) { return RADAR_INVALID; }

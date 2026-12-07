@@ -537,6 +537,24 @@ int main(void)
                 (unsigned long)Radar_Distance(2U));
 
             UART2_SendString(uart_buf);
+            /* One low-priority diagnostic line per 100 ms, after safety telemetry.
+             * Replay the last fault across STOP; sequence identifies its generation. */
+            static uint8_t diag_slot;
+            uint8_t slot = diag_slot;
+            diag_slot = (uint8_t)((diag_slot + 1U) % 6U);
+            uint8_t fault = slot >= 3U && radar_fault_seq != 0U;
+            uint8_t index = slot % 3U;
+            RadarDiagnostic d = fault ? radar_fault_diag[index] : Radar_Diagnostic(index);
+            char diag_buf[160];
+            int dn = snprintf(diag_buf,sizeof(diag_buf),
+                "RDIAG:%u,%u,%lu,%u,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu\r\n",
+                (unsigned)fault,(unsigned)index,(unsigned long)(fault?radar_fault_seq:0U),
+                (unsigned)(fault?radar_fault_mask:0U),
+                (unsigned long)d.tick,(unsigned long)d.effective_cm,(unsigned long)d.stored_cm,
+                (unsigned long)d.raw_cm,(unsigned long)d.status,(unsigned long)d.echo_us,
+                (unsigned long)d.age_ms,(unsigned long)d.attempts,(unsigned long)d.valid_samples,
+                (unsigned long)d.no_rise,(unsigned long)d.no_fall);
+            if (dn>0 && (size_t)dn<sizeof(diag_buf)) (void)UartLink_Send(USART2,diag_buf);
         }
 
         now = HAL_GetTick();

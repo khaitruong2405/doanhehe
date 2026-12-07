@@ -46,6 +46,8 @@ int main(void){
 
     reset_test();all(60);start(25);pair(-25,-25);
     publish(1,2,0);Motor_Process();pair(0,0);assert(motor_aeb_test_state==3U);
+    assert(radar_fault_seq!=0U && radar_fault_mask==2U);
+    assert(radar_fault_diag[1].status==2U && radar_fault_diag[1].effective_cm==RADAR_INVALID);
     reset_test();all(60);start(25);pair(-25,-25);
     cmd("AEB:OFF");pair(0,0);assert(motor_aeb_test_state==3U);
     puts("PASS echo fault and AEB OFF");

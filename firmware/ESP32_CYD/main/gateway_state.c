@@ -54,6 +54,9 @@ void gateway_state_on_line(const char *line) {
     unsigned ttc_index;
     unsigned long ttc_stamp, ttc_dist, ttc_rel, ttc_stat;
     long ttc_speed;
+    unsigned diag_kind, diag_index;
+    unsigned long dv[13];
+    int diag_end=0;
 
     portENTER_CRITICAL(&state_lock);
     state.rx_frames++;
@@ -111,6 +114,13 @@ void gateway_state_on_line(const char *line) {
         state.rear_distance_cm = 999;
         state.rear_valid = false;
         state.rear_alert = false;
+    } else if (sscanf(line,"RDIAG:%u,%u,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu%n",
+                      &diag_kind,&diag_index,&dv[0],&dv[1],&dv[2],&dv[3],&dv[4],&dv[5],
+                      &dv[6],&dv[7],&dv[8],&dv[9],&dv[10],&dv[11],&dv[12],&diag_end)==15 &&
+               diag_kind<2U && diag_index<3U && line[diag_end]=='\0' &&
+               dv[1]<=7U && dv[6]<=5U && (diag_kind ? dv[0]!=0U && dv[1]!=0U : dv[0]==0U && dv[1]==0U)) {
+        for (unsigned i=0;i<13U;++i) state.radar_diag[diag_kind][diag_index][i]=(uint32_t)dv[i];
+        state.radar_diag_rx[diag_kind][diag_index]=now_ms();
     } else if (sscanf(line,"TTC:%u,%lu,%lu,%ld,%lu,%lu",&ttc_index,&ttc_stamp,&ttc_dist,&ttc_speed,&ttc_rel,&ttc_stat)==6 &&
                ttc_index<3U) {
         state.ttc[ttc_index]=(gateway_ttc_sample_t){

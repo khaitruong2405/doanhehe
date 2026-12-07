@@ -27,7 +27,7 @@ volatile bool g_last_cmd_valid = false;
 #define BAUD 115200
 static const char *TAG = "GW_UART";
 typedef struct {
-    char line[96];
+    char line[160];
     size_t used;
     bool discard;
     uint32_t dropped;

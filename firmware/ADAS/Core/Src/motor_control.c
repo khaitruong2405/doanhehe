@@ -365,11 +365,11 @@ void Motor_Process(void)
 
     if (motor_auto_mode && motor_aeb_test_state != 1U) left = right = 0;
     if (left < 0 || right < 0) {
-        uint8_t reason = 0U, detail = 0U;
+        uint8_t reason = 0U, detail = 0U, invalid_mask = 0U;
         if (manual_aeb_latched && !motor_auto_mode) reason = 2U;
         if (motor_auto_mode && (!aeb_enabled || !adas_sensor_guard_enabled)) {reason=3U;detail=4U;}
         if (aeb_enabled && adas_sensor_guard_enabled) {
-            if (Radar_FrontDistance() == RADAR_INVALID) {reason=3U;detail=4U;}
+            if (Radar_FrontDistanceWithMask(&invalid_mask) == RADAR_INVALID) {reason=3U;detail=4U;}
             else {
                 uint32_t distance = Radar_SafetyDistance();
                 if (distance != RADAR_INVALID && distance != RADAR_NO_TARGET) {
@@ -400,7 +400,10 @@ void Motor_Process(void)
             Motor_EmergencyStop();
             if (motor_auto_mode) {motor_aeb_test_state=reason;motor_aeb_test_detail=detail;}
             else manual_aeb_latched = 1U;
-            __set_PRIMASK(irq); return;
+            __set_PRIMASK(irq);
+            /* Motor output is already stopped; never delay braking for diagnostics. */
+            if (invalid_mask) Radar_RecordFault(invalid_mask);
+            return;
         }
     }
     if (sequence == applied_sequence &&
