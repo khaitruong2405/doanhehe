@@ -262,11 +262,12 @@ static esp_err_t status_handler(httpd_req_t *req) {
         gateway_ttc_sample_t t=snap.ttc[i];
         bool fresh=t.received_ms && ttc_now-t.received_ms<=350U;
         int n=snprintf(ttc_json+used,sizeof(ttc_json)-(size_t)used,
-            "%s[%lu,%ld,%lld,%lld]",
+            "%s[%lu,%ld,%lld,%lld,%lu]",
             i?",":"",(unsigned long)(fresh?t.distance_cm:999U),
             (long)(fresh?t.closing_mm_s:0),
             fresh&&t.relative_ms!=UINT32_MAX?(long long)t.relative_ms:-1LL,
-            fresh&&t.stationary_ms!=UINT32_MAX?(long long)t.stationary_ms:-1LL);
+            fresh&&t.stationary_ms!=UINT32_MAX?(long long)t.stationary_ms:-1LL,
+            (unsigned long)(fresh?t.sample_ms:0U));
         if(n<0 || (size_t)n>=sizeof(ttc_json)-(size_t)used-2U) { used=1; break; }
         used+=n;
     }
@@ -311,11 +312,15 @@ static esp_err_t car_status_handler(httpd_req_t *req) {
 
 static esp_err_t car_control_handler(httpd_req_t *req) {
     char buf[256] = {0};
-    int ret = httpd_req_recv(req, buf, sizeof(buf) - 1);
-    if (ret <= 0) {
-        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Bad Request");
+    if (req->content_len<=0 || req->content_len>=sizeof(buf))
+        return httpd_resp_send_err(req,HTTPD_400_BAD_REQUEST,"Invalid command length");
+    size_t received=0;
+    while (received<(size_t)req->content_len) {
+        int ret=httpd_req_recv(req,buf+received,(size_t)req->content_len-received);
+        if (ret<=0) return httpd_resp_send_err(req,HTTPD_400_BAD_REQUEST,"Incomplete command");
+        received+=(size_t)ret;
     }
-    buf[ret] = 0;
+    buf[received]=0;
 
     cJSON *json = cJSON_Parse(buf);
     if (!json) {
@@ -362,6 +367,14 @@ static esp_err_t car_control_handler(httpd_req_t *req) {
     if (stale) {
         cJSON_Delete(json);httpd_resp_set_type(req,"application/json");
         return httpd_resp_sendstr(req,"{\"ok\":true,\"stale\":true}");
+    }
+    if (!explicit_stop && (!cJSON_IsNumber(j_mode) ||
+        (j_mode->valuedouble!=0.0 && j_mode->valuedouble!=1.0) ||
+        !cJSON_IsNumber(j_spd) || !isfinite(j_spd->valuedouble) ||
+        j_spd->valuedouble<0.0 || j_spd->valuedouble>100.0 ||
+        floor(j_spd->valuedouble)!=j_spd->valuedouble)) {
+        cJSON_Delete(json);
+        return httpd_resp_send_err(req,HTTPD_400_BAD_REQUEST,"Invalid mode or PWM");
     }
     int mode=j_mode?j_mode->valueint:0;
     int speed=j_spd?j_spd->valueint:0;

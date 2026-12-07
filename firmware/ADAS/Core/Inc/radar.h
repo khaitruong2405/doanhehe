@@ -5,7 +5,9 @@
 #define RADAR_INVALID 999U
 /* Protocol sentinel, NOT a measured distance: completed echo beyond 400 cm. */
 #define RADAR_NO_TARGET 401U
-#define RADAR_FRESH_MS 1000U
+#define RADAR_CENTER_FRESH_MS 300U
+#define RADAR_SIDE_FRESH_MS 400U
+#define RADAR_FRESH_MS RADAR_SIDE_FRESH_MS
 typedef struct {
     uint32_t distance_cm;
     uint32_t raw_cm;
@@ -26,6 +28,7 @@ typedef struct {
 } RadarTtcShadow;
 extern volatile RadarTtcShadow radar_ttc_shadow[RADAR_COUNT];
 void Radar_TtcShadowUpdate(uint16_t applied_pwm_percent);
+uint32_t Radar_TtcStationaryMs(uint8_t index, uint16_t pwm_percent);
 /* Diagnostic only: a completed long pulse is NOT a confirmed clear road. */
 extern volatile uint32_t radar_diag_complete[RADAR_COUNT];
 extern volatile uint32_t radar_diag_no_fall[RADAR_COUNT];

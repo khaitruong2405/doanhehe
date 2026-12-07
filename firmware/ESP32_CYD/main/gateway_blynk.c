@@ -109,6 +109,15 @@ static void send_car_command(int mode, int speed, int dir, int stop_flag) {
         return;
     }
 
+    /* Web CYD owns motion in this AEB test release. Legacy cloud may STOP
+     * but cannot inject a stale drive command after a test has ended. */
+#ifndef BLYNK_LEGACY_MOTION
+#define BLYNK_LEGACY_MOTION 0
+#endif
+#if !BLYNK_LEGACY_MOTION
+    (void)mode; (void)speed; (void)dir; (void)cmd;
+    return;
+#endif
     if (mode == 1) {
         // Mode 1: Tu dong / Auto Cruise
         // Gui van toc V:<speed> de STM32 tu duy tri va tu ne vat can bang cam bien sieu am

@@ -37,19 +37,25 @@ static void ttc_sample(uint8_t i, uint32_t raw, uint32_t now, uint32_t status)
     ttc_prev_cm[i] = raw;
     radar_ttc_shadow[i] = s;
 }
-void Radar_TtcShadowUpdate(uint16_t pwm)
+uint32_t Radar_TtcStationaryMs(uint8_t i, uint16_t pwm)
 {
     static const uint16_t speed[] = {167U, 199U, 223U, 260U, 304U, 343U, 362U};
-    uint32_t v = 0U;
-    if (pwm >= 20U && pwm <= 50U) v = speed[(pwm - 20U + 4U) / 5U];
-    uint32_t now = HAL_GetTick();
-    for (uint8_t i = 0U; i < RADAR_COUNT; ++i) {
-        if (!ttc_prev_valid[i] || now - radar_ttc_shadow[i].sample_ms > 600U) {
+    if (i>=RADAR_COUNT || !ttc_prev_valid[i] || pwm<20U || pwm>50U) return UINT32_MAX;
+    uint32_t limit=i==2U?RADAR_CENTER_FRESH_MS:RADAR_SIDE_FRESH_MS;
+    if ((uint32_t)(HAL_GetTick()-radar_ttc_shadow[i].sample_ms)>limit) return UINT32_MAX;
+    uint32_t v=speed[(pwm-20U+4U)/5U];
+    return radar_ttc_shadow[i].distance_cm*10000U/v;
+}
+void Radar_TtcShadowUpdate(uint16_t pwm)
+{
+    uint32_t now=HAL_GetTick();
+    for (uint8_t i=0U; i<RADAR_COUNT; ++i) {
+        uint32_t limit=i==2U?RADAR_CENTER_FRESH_MS:RADAR_SIDE_FRESH_MS;
+        if (!ttc_prev_valid[i] || now-radar_ttc_shadow[i].sample_ms>limit) {
             ttc_reset(i);
             continue;
         }
-        radar_ttc_shadow[i].ttc_stationary_ms = v ?
-            radar_ttc_shadow[i].distance_cm * 10000U / v : UINT32_MAX;
+        radar_ttc_shadow[i].ttc_stationary_ms=Radar_TtcStationaryMs(i,pwm);
     }
 }
 volatile uint32_t radar_diag_complete[RADAR_COUNT], radar_diag_no_fall[RADAR_COUNT];
@@ -225,8 +231,9 @@ void Radar_Process(void)
 
 static uint32_t fresh_distance(uint8_t index)
 {
+    uint32_t limit=index==2U?RADAR_CENTER_FRESH_MS:RADAR_SIDE_FRESH_MS;
     if ((radar_readings[index].valid_samples == 0U && radar_readings[index].distance_cm != RADAR_NO_TARGET) ||
-        (uint32_t)(HAL_GetTick() - radar_readings[index].last_update_ms) > RADAR_FRESH_MS)
+        (uint32_t)(HAL_GetTick() - radar_readings[index].last_update_ms) > limit)
         return RADAR_INVALID;
     return radar_readings[index].distance_cm;
 }
@@ -239,7 +246,7 @@ uint32_t Radar_SafetyDistance(void)
     for (uint8_t i=0; i<RADAR_COUNT; i++) {
         uint32_t d=fresh_distance(i);
         if (d<nearest) nearest=d;
-        if (radar_readings[i].status==0U && (uint32_t)(HAL_GetTick()-sample_ms[i])<=350U && radar_readings[i].raw_cm<nearest) nearest=radar_readings[i].raw_cm;
+        if (radar_readings[i].status==0U && (uint32_t)(HAL_GetTick()-sample_ms[i])<=(i==2U?RADAR_CENTER_FRESH_MS:RADAR_SIDE_FRESH_MS) && radar_readings[i].raw_cm<nearest) nearest=radar_readings[i].raw_cm;
     }
     return nearest;
 }
