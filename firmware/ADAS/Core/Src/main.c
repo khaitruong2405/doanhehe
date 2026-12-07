@@ -545,11 +545,19 @@ int main(void)
             uint8_t fault = slot >= 3U && radar_fault_seq != 0U;
             uint8_t index = slot % 3U;
             RadarDiagnostic d = fault ? radar_fault_diag[index] : Radar_Diagnostic(index);
+            uint32_t diag_seq = fault ? radar_fault_seq : 0U;
+            uint8_t diag_mask = fault ? radar_fault_mask : 0U;
+#if RADAR_ISOLATION_DIAGNOSTICS
+            /* Preserve ordinary live frames; use the existing fault-array slots
+             * for tagged diagnostic data, never claim it is a real fault. */
+            if (slot >= 3U)
+                fault = Radar_IsolationReport(index, &d, &diag_seq, &diag_mask);
+#endif
             char diag_buf[160];
             int dn = snprintf(diag_buf,sizeof(diag_buf),
                 "RDIAG:%u,%u,%lu,%u,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu\r\n",
-                (unsigned)fault,(unsigned)index,(unsigned long)(fault?radar_fault_seq:0U),
-                (unsigned)(fault?radar_fault_mask:0U),
+                (unsigned)fault,(unsigned)index,(unsigned long)diag_seq,
+                (unsigned)diag_mask,
                 (unsigned long)d.tick,(unsigned long)d.effective_cm,(unsigned long)d.stored_cm,
                 (unsigned long)d.raw_cm,(unsigned long)d.status,(unsigned long)d.echo_us,
                 (unsigned long)d.age_ms,(unsigned long)d.attempts,(unsigned long)d.valid_samples,

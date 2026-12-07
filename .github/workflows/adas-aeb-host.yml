@@ -14,4 +14,4 @@ jobs:
       - name: Compile and run actual AEB C sources with mock HAL
         run: sh firmware/ADAS/tests/aeb_host_20261207/run.sh
       - name: Check read-only capture syntax
-        run: python3 -m py_compile firmware/ADAS/tests/aeb_host_20261207/aeb_capture.py
+        run: python3 -m py_compile firmware/ADAS/tests/aeb_host_20261207/aeb_capture.py firmware/ADAS/tests/aeb_host_20261207/radar_isolation.py

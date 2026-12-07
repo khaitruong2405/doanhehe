@@ -1,6 +1,13 @@
 #ifndef RADAR_H
 #define RADAR_H
 #include "stm32f1xx_hal.h"
+/* Bench-only build flag. Never unlock motors in an isolation image. */
+#ifndef RADAR_ISOLATION_DIAGNOSTICS
+#define RADAR_ISOLATION_DIAGNOSTICS 0
+#endif
+#if RADAR_ISOLATION_DIAGNOSTICS != 0 && RADAR_ISOLATION_DIAGNOSTICS != 1
+#error Invalid RADAR_ISOLATION_DIAGNOSTICS
+#endif
 #define RADAR_COUNT 3U
 #define RADAR_CENTER_INDEX 2U
 /* Bench A/B trial: 70 ms trigger spacing; override to 60 for comparison. */
@@ -57,6 +64,11 @@ extern RadarDiagnostic radar_fault_diag[RADAR_COUNT];
 extern uint32_t radar_fault_seq;
 extern uint8_t radar_fault_mask;
 RadarDiagnostic Radar_Diagnostic(uint8_t index);
+#if RADAR_ISOLATION_DIAGNOSTICS
+/* Tagged diagnostic snapshot uses legacy fault telemetry fields; age_ms is
+ * cumulative outside-range count ONLY in this tagged stream. */
+uint8_t Radar_IsolationReport(uint8_t index, RadarDiagnostic *d, uint32_t *seq, uint8_t *mask);
+#endif
 void Radar_RecordFault(uint8_t invalid_mask);
 uint32_t Radar_SafetyDistance(void);
 uint32_t Radar_Distance(uint8_t index);

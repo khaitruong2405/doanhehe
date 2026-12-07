@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Read-only four-mode radar bench capture; legacy CYD RDIAG transport."""
+import argparse
+import csv
+import ipaddress
+import json
+import time
+import urllib.request
+from pathlib import Path
+
+TAG = 0x49530000
+FINAL = 0x100
+MODES = {1: ("LEFT_ONLY", 1), 2: ("CENTER_ONLY", 4),
+         3: ("RIGHT_ONLY", 2), 4: ("ALL", 7)}
+SENSORS = ("LEFT", "RIGHT", "CENTER")
+FIELDS = ("seq", "mask", "tick_ms", "effective_cm", "stored_cm", "raw_cm",
+          "status", "echo_us", "outside", "attempts", "valid", "no_rise", "no_fall")
+
+def decode(index, row):
+    if not isinstance(row, list) or len(row) != len(FIELDS):
+        return None
+    if any(type(v) is not int or v < 0 for v in row):
+        return None
+    seq, mask = row[:2]
+    if seq & ~0x107 != TAG:
+        return None
+    stage = seq & 7
+    if stage not in MODES or mask != MODES[stage][1]:
+        return None
+    d = dict(zip(FIELDS, row))
+    enabled = bool(mask & (1 << index))
+    d.update(stage=stage, mode=MODES[stage][0], sensor=SENSORS[index],
+             enabled=int(enabled), final=int(bool(seq & FINAL)),
+             status_label=("DISABLED" if not enabled else
+                           {0:"OK",1:"STUCK_HIGH",2:"NO_RISE",3:"NO_FALL",
+                            4:"SHORT",5:"OUTSIDE"}.get(d["status"],"UNKNOWN")))
+    return d
+
+def summary(d):
+    n = d["attempts"]
+    other = n - sum(d[k] for k in ("valid","outside","no_rise","no_fall"))
+    if other < 0 or (not d["enabled"] and n != 0) or (d["enabled"] and n == 0):
+        raise ValueError("inconsistent final counters: "+str(d))
+    return {k:d[k] for k in ("stage","mode","sensor","enabled","attempts","valid",
+                             "outside","no_rise","no_fall","tick_ms")} | {
+        "other_invalid":other, "valid_pct":round(d["valid"]*100/n,2) if n else "",
+        "outside_pct":round(d["outside"]*100/n,2) if n else ""}
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("ip")
+    p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--timeout",type=float,default=300)
+    p.add_argument("--interval",type=float,default=.2)
+    a=p.parse_args()
+    ip=ipaddress.IPv4Address(a.ip)
+    if not ip.is_private or ip.is_loopback or a.interval<.2 or a.timeout<=0:
+        p.error("local IPv4, interval >=0.2, positive timeout required")
+    sum_path=a.out.with_suffix(".summary.csv")
+    if sum_path.exists():
+        p.error("summary already exists")
+    url=f"http://{ip}/api/car/status"
+    keys=("pc_s","stage","mode","sensor","enabled","final","status_label",
+          *FIELDS,"http_rtt_ms","applied_left","applied_right","live_age_ms","error")
+    finals={}
+    expected=1
+    seen_live=set()
+    last_tick={}
+    begin=time.monotonic()
+    with a.out.open("x",newline="",encoding="utf-8") as f:
+        writer=csv.DictWriter(f,fieldnames=keys)
+        writer.writeheader()
+        while time.monotonic()-begin<a.timeout and expected<=4:
+            t=time.monotonic()
+            try:
+                with urllib.request.urlopen(url,timeout=.6) as response:
+                    data=json.load(response)
+                if not data.get("ok") or not data.get("ecu_online"):
+                    raise ValueError("ECU offline")
+                if data.get("aeb_test_valid") and (data.get("applied_left")!=0 or data.get("applied_right")!=0):
+                    raise RuntimeError("NONZERO PWM: disconnect motor supply immediately")
+                for i,row in enumerate(data["radar_diag"][1]):
+                    d=decode(i,row)
+                    if d is None or d["stage"]!=expected:
+                        continue
+                    if not data.get("aeb_test_valid") or data.get("applied_left")!=0 or data.get("applied_right")!=0:
+                        raise ValueError("fresh zero-PWM telemetry required")
+                    if not d["final"]:
+                        seen_live.add((expected,i))
+                    if (expected,i) not in seen_live:
+                        continue
+                    if d["tick_ms"]<last_tick.get(i,0):
+                        raise RuntimeError("STM32 tick regressed; restart full capture")
+                    last_tick[i]=d["tick_ms"]
+                    live=data["radar_diag"][0][i]
+                    # The legacy live age belongs to a different frame; do not
+                    # mix it with the frozen snapshot or a different tick.
+                    age=live[8] if isinstance(live,list) and len(live)==13 and live[2]==d["tick_ms"] and not d["final"] else ""
+                    writer.writerow(d|{"pc_s":round(t-begin,3),
+                        "http_rtt_ms":round((time.monotonic()-t)*1000,2),
+                        "applied_left":data["applied_left"],"applied_right":data["applied_right"],
+                        "live_age_ms":age})
+                    if d["final"]:
+                        summary(d)
+                        finals[expected,i]=d
+                if all((expected,i) in finals for i in range(3)):
+                    ticks={finals[expected,i]["tick_ms"] for i in range(3)}
+                    if len(ticks)!=1:
+                        raise RuntimeError("incoherent final snapshot")
+                    print(f"{MODES[expected][0]} complete",flush=True)
+                    expected+=1
+            except (OSError,ValueError,KeyError,TypeError,IndexError) as e:
+                writer.writerow({"pc_s":round(t-begin,3),"error":str(e)})
+            f.flush()
+            time.sleep(max(0,a.interval-(time.monotonic()-t)))
+    if expected!=5:
+        raise SystemExit(f"INCOMPLETE: {expected-1}/4 modes; raw CSV preserved; no summary")
+    rows=[summary(finals[stage,i]) for stage in MODES for i in range(3)]
+    with sum_path.open("x",newline="",encoding="utf-8") as f:
+        w=csv.DictWriter(f,fieldnames=list(rows[0]))
+        w.writeheader();w.writerows(rows)
+    print("Complete:",a.out,sum_path)
+
+if __name__=="__main__":
+    main()

@@ -86,6 +86,78 @@ static uint8_t failures[RADAR_COUNT], outside_count[RADAR_COUNT];
 static uint32_t sample_ms[RADAR_COUNT];
 typedef enum { RANGE_UNKNOWN, RANGE_MEASURED, RANGE_PENDING, RANGE_NO_TARGET } RangeState;
 static RangeState range_state[RADAR_COUNT];
+#if RADAR_ISOLATION_DIAGNOSTICS
+#define ISO_WARMUP_MS 15000U
+#define ISO_MEASURE_MS 60000U
+#define ISO_HOLD_MS 3000U
+#define ISO_TAG 0x49530000U
+#define ISO_FINAL 0x100U
+static const uint8_t iso_masks[] = {0U, 1U, 4U, 2U, 7U};
+static uint8_t iso_started, iso_stage, iso_final;
+static uint32_t iso_start_ms, iso_hold_ms;
+static uint32_t iso_outside[RADAR_COUNT];
+static RadarDiagnostic iso_snapshot[RADAR_COUNT];
+
+static void iso_begin(uint8_t stage, uint32_t now)
+{
+    /* Called only with phase idle: no in-flight measurement crosses modes. */
+    iso_stage = stage;
+    iso_final = 0U;
+    iso_start_ms = now;
+    next_sensor = 0U;
+    last_trigger_ms = now - RADAR_TRIGGER_PERIOD_MS;
+    for (uint8_t i=0U; i<RADAR_COUNT; ++i) {
+        radar_readings[i] = (RadarReading){.distance_cm=RADAR_INVALID, .raw_cm=RADAR_INVALID, .status=2U};
+        filters[i] = (RadarFilter){0};
+        ttc_reset(i);
+        failures[i] = outside_count[i] = 0U;
+        range_state[i] = RANGE_UNKNOWN;
+        sample_ms[i] = 0U;
+        diag_no_rise[i] = radar_diag_no_fall[i] = 0U;
+        radar_diag_complete[i] = radar_diag_high_us[i] = radar_diag_max_echo_us[i] = 0U;
+        iso_outside[i] = 0U;
+    }
+}
+
+/* Stop issuing triggers at 60 s, finish outstanding echo, freeze final counts
+ * for reliable transport, then advance. Final mode stays locked indefinitely. */
+static uint8_t iso_allow_slot(uint32_t now)
+{
+    if (!iso_started) {
+        iso_started = 1U;
+        iso_start_ms = now;
+    }
+    if (iso_stage == 0U) {
+        if (now-iso_start_ms < ISO_WARMUP_MS) return 0U;
+        iso_begin(1U,now);
+    }
+    if (!iso_final && now-iso_start_ms >= ISO_MEASURE_MS) {
+        if (phase != 0U) return 0U;
+        for (uint8_t i=0U; i<RADAR_COUNT; ++i) {
+            iso_snapshot[i] = Radar_Diagnostic(i);
+            iso_snapshot[i].tick = now;
+            iso_snapshot[i].age_ms = iso_outside[i];
+        }
+        iso_final = 1U;
+        iso_hold_ms = now;
+    }
+    if (iso_final) {
+        if (iso_stage == 4U || now-iso_hold_ms < ISO_HOLD_MS) return 0U;
+        iso_begin((uint8_t)(iso_stage+1U),now);
+    }
+    return 1U;
+}
+
+uint8_t Radar_IsolationReport(uint8_t index, RadarDiagnostic *d, uint32_t *seq, uint8_t *mask)
+{
+    if (iso_stage == 0U || index >= RADAR_COUNT) return 0U;
+    *seq = ISO_TAG | iso_stage | (iso_final ? ISO_FINAL : 0U);
+    *mask = iso_masks[iso_stage];
+    *d = iso_final ? iso_snapshot[index] : Radar_Diagnostic(index);
+    if (!iso_final) d->age_ms = iso_outside[index];
+    return 1U;
+}
+#endif
 static uint32_t range_limit(uint8_t i)
 {
     return i==RADAR_CENTER_INDEX?RADAR_CENTER_FRESH_MS:RADAR_SIDE_FRESH_MS;
@@ -109,6 +181,9 @@ void Radar_Init(void)
     phase = 0U;
     next_sensor = 0U;
     radar_enabled = 1U;
+#if RADAR_ISOLATION_DIAGNOSTICS
+    iso_started = iso_stage = iso_final = 0U;
+#endif
     for (uint8_t i = 0; i < RADAR_COUNT; i++) {
         radar_readings[i] = (RadarReading){.distance_cm=RADAR_INVALID, .raw_cm=RADAR_INVALID, .status=2U};
         filters[i] = (RadarFilter){0};
@@ -171,6 +246,9 @@ static void publish(uint8_t index, uint32_t status, uint32_t echo_us)
         else if (raw > 400U) { status = 5U; raw = RADAR_NO_TARGET; }
     }
     if (status == 2U) diag_no_rise[index]++;
+#if RADAR_ISOLATION_DIAGNOSTICS
+    if (status == 5U) iso_outside[index]++;
+#endif
     uint32_t now = HAL_GetTick();
     /* A confirmation streak cannot span a missing/stale measurement. */
     if (now-sample_ms[index] > range_limit(index)) {
@@ -241,10 +319,17 @@ void Radar_Process(void)
     } else {
         __set_PRIMASK(irq_state);
     }
+#if RADAR_ISOLATION_DIAGNOSTICS
+    if (!iso_allow_slot(now_ms)) return;
+#endif
     if (phase != 0U || (uint32_t)(now_ms - last_trigger_ms) < RADAR_TRIGGER_PERIOD_MS) return;
     active = radar_sequence[next_sensor];
     next_sensor = (next_sensor + 1U) % RADAR_SEQUENCE_COUNT;
     last_trigger_ms = now_ms;
+#if RADAR_ISOLATION_DIAGNOSTICS
+    /* Consume disabled slots at the same cadence; do not pulse their TRIG. */
+    if (!(iso_masks[iso_stage] & (1U << active))) return;
+#endif
     radar_readings[active].attempts++;
     const RadarPin *sensor = &pins[active];
     if (HAL_GPIO_ReadPin(sensor->echo_port, sensor->echo_pin) == GPIO_PIN_SET) {

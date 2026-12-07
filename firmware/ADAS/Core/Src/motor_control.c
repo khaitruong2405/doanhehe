@@ -42,7 +42,8 @@ void TIM3_IRQHandler(void)
         TIM3->SR = ~TIM_SR_UIF;
         static uint8_t pwm_count;
         pwm_count = (pwm_count + 1U) % 100U;
-        int16_t left = motor_left_percent, right = motor_right_percent;
+        int16_t left = RADAR_ISOLATION_DIAGNOSTICS ? 0 : motor_left_percent;
+        int16_t right = RADAR_ISOLATION_DIAGNOSTICS ? 0 : motor_right_percent;
         uint16_t set = 0U;
         if (left > 0 && pwm_count < left) set |= GPIO_PIN_1;
         if (left < 0 && pwm_count < -left) set |= GPIO_PIN_0;
@@ -110,6 +111,8 @@ static uint8_t parse_percent(const char **cursor, int16_t *value)
 
 uint8_t Motor_OnLine(const char *line)
 {
+    /* ACK-compatible consumption, no command can arm or release the lock. */
+    if (RADAR_ISOLATION_DIAGNOSTICS) { Motor_EmergencyStop(); return 1U; }
     int16_t left = 0, right = 0;
     uint8_t valid = 0U;
     uint32_t irq_state;
@@ -255,6 +258,7 @@ uint8_t Motor_OnLine(const char *line)
 
 void Motor_SetDirect(int16_t left, int16_t right)
 {
+    if (RADAR_ISOLATION_DIAGNOSTICS) { Motor_EmergencyStop(); return; }
     uint32_t irq_state = __get_PRIMASK();
     __disable_irq();
     if (motor_auto_mode) {
@@ -270,7 +274,7 @@ void Motor_SetDirect(int16_t left, int16_t right)
 
 void Motor_SetOverride(uint8_t enable)
 {
-    motor_override = enable;
+    motor_override = RADAR_ISOLATION_DIAGNOSTICS ? 0U : enable;
 }
 
 uint8_t Motor_GetOverride(void)
@@ -285,7 +289,7 @@ int16_t Motor_GetUserTargetSpeed(void)
 
 void Motor_SetUserTargetSpeed(int16_t spd)
 {
-    user_target_speed = spd;
+    user_target_speed = RADAR_ISOLATION_DIAGNOSTICS ? 0 : spd;
 }
 
 void Motor_EmergencyStop(void)
@@ -338,6 +342,11 @@ void Motor_Process(void)
 {
     uint32_t irq_state, pair, sequence;
     if (!motor_initialized) return;
+    if (RADAR_ISOLATION_DIAGNOSTICS) {
+        if (requested_pair || user_pair || motor_left_percent || motor_right_percent)
+            Motor_EmergencyStop();
+        return;
+    }
     irq_state = __get_PRIMASK();
     __disable_irq();
     pair = requested_pair;
@@ -437,6 +446,7 @@ void Motor_GetUserPair(int16_t *left, int16_t *right) {
     *left=(int16_t)(pair & 0xffffU); *right=(int16_t)(pair>>16U);
 }
 void Motor_ResumeUser(void) {
+    if (RADAR_ISOLATION_DIAGNOSTICS) { Motor_EmergencyStop(); return; }
     uint32_t irq=__get_PRIMASK(); __disable_irq();
     if (!motor_auto_mode && !manual_aeb_latched) {
         requested_pair=user_pair; requested_sequence++;

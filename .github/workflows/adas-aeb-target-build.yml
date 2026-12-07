@@ -23,6 +23,7 @@ jobs:
         run: |
           python3 firmware/ADAS/tests/aeb_host_20261207/build_stm32.py --ttc 0
           python3 firmware/ADAS/tests/aeb_host_20261207/build_stm32.py --ttc 1
+          python3 firmware/ADAS/tests/aeb_host_20261207/build_stm32.py --ttc 1 --isolation 1
       - name: Check actual embedded browser JavaScript
         run: python3 firmware/ADAS/tests/aeb_host_20261207/check_web_js.py
   cyd:
