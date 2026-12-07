@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title Tool LKA
+title Tool 3 - LKA
 set "PYTHONPATH=%~dp0;%~dp0..\mang_chung"
 cd /d "%~dp0" || exit /b 1
 where py >nul 2>&1

@@ -1,4 +1,4 @@
-"""Murtaza lane tool: steering-only assist; Web CYD retains motion authority."""
+"""Tool 3 - LKA (Lane Keeping Assist): steering-only assist; Web CYD retains motion authority."""
 import http.client
 import json
 import sys
@@ -31,7 +31,7 @@ def _fit_photo(img_bgr, pw, ph):
     return ImageTk.PhotoImage(Image.fromarray(rgb))
 
 
-def process_murtaza(frame_bgr, cfg, history):
+def process_lka_lane(frame_bgr, cfg, history):
     t0 = time.perf_counter_ns()
     h, w = frame_bgr.shape[:2]
 
@@ -302,7 +302,7 @@ class LKAWindow(tk.Tk):
                         or not 0 < stamp - previous_stamp <= 0.30):
                     self._curve_history.clear()
                     self._history_cfg = cfg_key
-                o, m, r, info = process_murtaza(bgr, cfg, self._curve_history)
+                o, m, r, info = process_lka_lane(bgr, cfg, self._curve_history)
                 with self._lock:
                     self.frame_id += 1
                     self._latest = (self.frame_id, fps, o, m, r, info, stamp)
