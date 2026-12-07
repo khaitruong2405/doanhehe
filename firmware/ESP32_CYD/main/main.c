@@ -271,47 +271,14 @@ static void update_adas_config_ui(void) {
 }
 
 static void update_drive_mode_ui(void) {
-    static bool s_last_mode_init = false;
-    static bool s_prev_manual = true;
-
-    static uint32_t last_auto_ms;
-    bool cur_manual = get_var_is_mode_manual();
-    uint32_t drive_now=(uint32_t)(esp_timer_get_time()/1000ULL);
-    if (!s_last_mode_init) {
-        set_var_is_mode_manual(true); cur_manual=true;
-    }
-    if (!s_last_mode_init || cur_manual != s_prev_manual) {
-        s_last_mode_init = true;
-        last_auto_ms = drive_now;
-        s_prev_manual = cur_manual;
-
-        if (cur_manual) {
-            gateway_uart_send("ADAS:ON\nMODE:MANUAL\nSTOP\n");
-            ESP_LOGW(TAG, "Drive Mode -> MANUAL");
-        } else {
-            gateway_uart_send("ADAS:ON\nMODE:AUTO\nSTOP\n");
-            ESP_LOGI(TAG, "Drive Mode -> AUTO");
-        }
-    }
+    static bool initialized=false, previous_manual=true;
+    bool manual=get_var_is_mode_manual();
+    if (!initialized) { set_var_is_mode_manual(true); manual=true; initialized=true; }
+    if (manual && !previous_manual) gateway_uart_send("STOP\nMODE:MANUAL\n");
+    previous_manual=manual;
+    /* Web START owns AUTO motion; touchscreen mode selection alone cannot start it. */
     gateway_auto_watchdog_check();
-    cur_manual=get_var_is_mode_manual();
-    if (cur_manual) {
-        gateway_manual_watchdog_check();
-    }
-    if (!cur_manual && (uint32_t)(drive_now - last_auto_ms) >= 100U) {
-        last_auto_ms = drive_now;
-        gateway_snapshot_t link; gateway_state_snapshot(&link);
-        uint32_t epoch=gateway_auto_epoch_get();
-        int left = 0, right = 0;
-        if (link.ecu_online && gateway_web_aeb_confirmed() &&
-            gateway_lane_command_get(&left, &right)) {
-            /* F103 owns the final radar PWM limit; CYD forwards the lane mix. */
-            gateway_uart_send_auto(left,right,epoch);
-        } else {
-            gateway_uart_send("STOP\n");
-        }
-    }
-
+    if (get_var_is_mode_manual()) gateway_manual_watchdog_check();
 }
 
 static void ui_task(void *arg) {

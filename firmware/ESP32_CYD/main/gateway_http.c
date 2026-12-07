@@ -65,6 +65,10 @@ static bool s_mode_manual = true;
 static uint32_t s_auto_epoch;
 static uint32_t s_auto_entered_ms;
 static bool s_auto_has_command;
+/* AUTO AEB test has no lane authority. Browser lease is tied to the START ID. */
+static int64_t s_test_session;
+static uint32_t s_test_start_ms, s_test_keep_ms, s_test_tx_ms;
+static bool s_test_seen_active;
 /* User intent is diagnostic, never an actuator permission. */
 static bool s_user_requested_auto = false;
 static const char *s_auto_stop_reason = "NONE";
@@ -103,6 +107,7 @@ void gateway_drive_mode_changed(bool manual) {
     if (manual != s_mode_manual) {
         s_mode_manual = manual;
         if (!manual) { ++s_auto_epoch; s_auto_entered_ms=(uint32_t)(esp_timer_get_time()/1000ULL); }
+        s_test_session=0; s_test_seen_active=false;
         s_lane_enabled=false; s_lane_left=0; s_lane_right=0;
         s_lane_received_ms=0; s_manual_driving=false; s_auto_has_command=false;
         s_assist_forward_active=false; s_assist_blocked=false;
@@ -243,8 +248,8 @@ static esp_err_t status_handler(httpd_req_t *req) {
     cmode[sizeof(cmode) - 1] = 0;
     const bool requested_auto = s_user_requested_auto;
     const bool effective_manual = s_mode_manual;
-    const bool lane_fresh = !effective_manual && s_lane_enabled &&
-        (uint32_t)(esp_timer_get_time()/1000ULL - s_lane_received_ms) <= 500U;
+    const bool lane_fresh = !effective_manual && s_test_session != 0 && s_test_seen_active &&
+        (uint32_t)(esp_timer_get_time()/1000ULL - s_test_keep_ms) <= 500U;
     const char *auto_stop_reason = s_auto_stop_reason;
     portEXIT_CRITICAL(&state_lock);
 
@@ -298,6 +303,21 @@ static esp_err_t car_control_handler(httpd_req_t *req) {
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid JSON");
     }
 
+    cJSON *j_keep = cJSON_GetObjectItem(json, "aeb_keep");
+    if (j_keep) {
+        bool accepted = false;
+        portENTER_CRITICAL(&state_lock);
+        if (cJSON_IsNumber(j_keep) && s_test_session != 0 && !s_mode_manual &&
+            j_keep->valuedouble == (double)s_test_session &&
+            (uint32_t)(esp_timer_get_time()/1000ULL - s_test_keep_ms) <= 500U) {
+            s_test_keep_ms = (uint32_t)(esp_timer_get_time()/1000ULL);
+            accepted = true;
+        }
+        portEXIT_CRITICAL(&state_lock);
+        cJSON_Delete(json);
+        httpd_resp_set_type(req,"application/json");
+        return httpd_resp_sendstr(req, accepted ? "{\"ok\":true}" : "{\"ok\":false}");
+    }
     cJSON *j_mode = cJSON_GetObjectItem(json, "mode");
     cJSON *j_spd = cJSON_GetObjectItem(json, "speed");
     cJSON *j_dir = cJSON_GetObjectItem(json, "dir");
@@ -372,10 +392,32 @@ static esp_err_t car_control_handler(httpd_req_t *req) {
         portEXIT_CRITICAL(&state_lock);
         ESP_LOGI(TAG, "HTTP -> STOP / ZERO_SPEED");
     } else if (mode == 1) {
+        gateway_snapshot_t snap; gateway_state_snapshot(&snap);
+        uint32_t now = (uint32_t)(esp_timer_get_time()/1000ULL);
+        bool sensors_ok = snap.dist_fl >= 2 && snap.dist_fl <= 401 &&
+                          snap.dist_fr >= 2 && snap.dist_fr <= 401 &&
+                          snap.dist_fc >= 2 && snap.dist_fc <= 401;
+        if (speed < 20 || speed > 50 || !snap.ecu_online || !sensors_ok ||
+            !snap.aeb_test_ms || now - snap.aeb_test_ms > 350U ||
+            !gateway_web_aeb_confirmed()) {
+            set_var_is_mode_manual(true);
+            gateway_uart_send("STOP\nMODE:MANUAL\n");
+            httpd_resp_set_type(req,"application/json");
+            return httpd_resp_sendstr(req,"{\"ok\":false,\"reason\":\"AEB_TEST_NOT_READY\"}");
+        }
+        /* Explicit new START; never repeat this command in the heartbeat loop. */
+        set_var_is_mode_manual(true);
         set_var_is_mode_manual(false);
-        /* AUTO is an intent only. Windows owns every PWM in AUTO. */
-        gateway_uart_send("ADAS:ON\nMODE:AUTO\nSTOP\n");
-        int left=0,right=0;
+        gateway_note_user_mode(true);
+        char start_cmd[80];
+        snprintf(start_cmd,sizeof(start_cmd),"STOP\nMODE:MANUAL\nADAS:ON\nMODE:AUTO\nAEBTEST:START:%d\n",speed);
+        if (gateway_uart_send(start_cmd) != (int)strlen(start_cmd)) {
+            set_var_is_mode_manual(true);
+            gateway_uart_send("STOP\nMODE:MANUAL\n");
+            httpd_resp_set_type(req,"application/json");
+            return httpd_resp_sendstr(req,"{\"ok\":false,\"reason\":\"UART_START_FAILED\"}");
+        }
+        int left=-speed,right=-speed;
         portENTER_CRITICAL(&state_lock);
         s_manual_driving = false;
         g_steering_requested = 0.0f;
@@ -388,10 +430,17 @@ static esp_err_t car_control_handler(httpd_req_t *req) {
         g_last_cmd_id = (uint32_t)command_id;
         g_last_cmd_ts_ms = (uint32_t)(esp_timer_get_time() / 1000ULL);
         g_last_cmd_valid = true;
-        strncpy(s_control_source, "AUTO_REQUEST", sizeof(s_control_source) - 1);
+        strncpy(s_control_source, "AEB_TEST", sizeof(s_control_source) - 1);
         strncpy(s_control_mode, "AUTO", sizeof(s_control_mode) - 1);
+        s_test_session=command_id;
+        s_test_start_ms=s_test_keep_ms=(uint32_t)(esp_timer_get_time()/1000ULL);
+        s_test_tx_ms=s_test_start_ms;
+        s_test_seen_active=false;
         portEXIT_CRITICAL(&state_lock);
-        ESP_LOGI(TAG, "AUTO requested: waiting for Windows PWM");
+        char response[80];
+        snprintf(response,sizeof(response),"{\"ok\":true,\"session\":%lld}",(long long)command_id);
+        httpd_resp_set_type(req,"application/json");
+        return httpd_resp_sendstr(req,response);
     } else {
         set_var_is_mode_manual(true);
         gateway_uart_send("ADAS:ON\nMODE:MANUAL\n");
@@ -655,14 +704,12 @@ static esp_err_t lane_control_handler(httpd_req_t *req)
     portENTER_CRITICAL(&state_lock);
 
     if (requested_enabled) {
-        if (s_mode_manual) reason = "NOT_AUTO";
-        else if (!epoch_valid || requested_epoch != (double)s_auto_epoch) reason = "EPOCH_MISMATCH";
-        else if (seq <= s_lane_sequence) reason = "STALE_SEQUENCE";
+        reason = "AEB_TEST_ONLY";
     }
 
     // Khong cho sequence cu duoc chap nhan lai
     // sau khi watchdog 500ms het han.
-    if (!requested_enabled || (seq > s_lane_sequence && !s_mode_manual && epoch_valid && requested_epoch==(double)s_auto_epoch)) {
+    if (!requested_enabled) {
 
         if (seq > s_lane_sequence) s_lane_sequence = seq;
         s_lane_enabled = requested_enabled;
@@ -683,7 +730,8 @@ static esp_err_t lane_control_handler(httpd_req_t *req)
     portEXIT_CRITICAL(&state_lock);
 
     /* Disabled/STOP is immediate, including stale-sequence STOP. */
-    if (!requested_enabled && !get_var_is_mode_manual()) gateway_uart_send("STOP\n");
+    /* Legacy lane disable only invalidates lane data; it does not own AEB test. */
+    (void)requested_epoch;
 
     // 7. Tra ve ket qua luu lenh tai CYD
     char response[256];
@@ -973,20 +1021,34 @@ void gateway_http_snapshot(gateway_http_status_t *out) {
 }
 
 void gateway_auto_watchdog_check(void) {
-    bool expired;
+    gateway_snapshot_t snap; gateway_state_snapshot(&snap);
+    bool confirmed=gateway_web_aeb_confirmed();
+    bool send_keep=false;
+    const char *reason=NULL;
     portENTER_CRITICAL(&state_lock);
-    /* Read the clock after locking: HTTP may have just updated received_ms.
-       Reading it before locking can underflow unsigned elapsed time. */
     uint32_t now=(uint32_t)(esp_timer_get_time()/1000ULL);
-    uint32_t reference=s_auto_has_command?s_lane_received_ms:s_auto_entered_ms;
-    uint32_t budget=s_auto_has_command?3000U:3000U;
-    expired=!s_mode_manual && (uint32_t)(now-reference)>budget;
+    if (!s_mode_manual && s_test_session) {
+        if (!confirmed || !snap.ecu_online || !snap.aeb_test_ms ||
+            now-snap.aeb_test_ms > 350U) reason="ECU_OR_AEB_FAULT";
+        else if (now-s_test_keep_ms > 500U || now-s_test_start_ms > 15000U) reason="AUTO_WATCHDOG";
+        else if (snap.aeb_test_state == 1U) s_test_seen_active=true;
+        else if (s_test_seen_active || now-s_test_start_ms > 500U) {
+            reason=snap.aeb_test_state==2U ? "AEB_STOP" :
+                   snap.aeb_test_state==3U ? "SENSOR_FAULT" :
+                   snap.aeb_test_state==5U ? "AUTO_WATCHDOG" : "TEST_STOP";
+        }
+        if (reason) {
+            s_test_session=0; s_auto_stop_reason=reason;
+        } else if (now-s_test_tx_ms >= 100U) {
+            s_test_tx_ms=now; send_keep=true;
+        }
+    }
     portEXIT_CRITICAL(&state_lock);
-    if (expired) {
-        gateway_note_auto_fault(GW_AUTO_FAULT_WATCHDOG);
-        gateway_lane_command_invalidate();
+    if (reason) {
         set_var_is_mode_manual(true);
-        gateway_uart_send("MODE:MANUAL\nSTOP\n");
+        gateway_uart_send("STOP\nMODE:MANUAL\n");
+    } else if (send_keep) {
+        gateway_uart_send("AEBTEST:KEEP\n");
     }
 }
 

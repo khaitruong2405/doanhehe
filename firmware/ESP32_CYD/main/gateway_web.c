@@ -152,7 +152,7 @@ void gateway_web_feature_ack(uint32_t nonce, uint8_t mask)
 bool gateway_web_aeb_confirmed(void)
 {
     portENTER_CRITICAL(&web_lock);
-    bool known = feature_known && !feature_waiting && !feature_action;
+    bool known = feature_known && !feature_waiting && !feature_action && (feature_mask & 2U);
     portEXIT_CRITICAL(&web_lock);
     return known;
 }

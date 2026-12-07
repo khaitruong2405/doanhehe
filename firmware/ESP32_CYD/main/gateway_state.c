@@ -50,6 +50,7 @@ void gateway_state_on_line(const char *line) {
     int distance = -1;
     int fl = -1, fr = -1, fc = -1;
     int alert_num = -1;
+    int test_state = -1, test_l = 0, test_r = 0;
 
     portENTER_CRITICAL(&state_lock);
     state.rx_frames++;
@@ -107,6 +108,12 @@ void gateway_state_on_line(const char *line) {
         state.rear_distance_cm = 999;
         state.rear_valid = false;
         state.rear_alert = false;
+    } else if (sscanf(line, "AEBTEST:%d,%d,%d", &test_state, &test_l, &test_r) == 3 &&
+               test_state >= 0 && test_state <= 5 && test_l >= -100 && test_l <= 100 &&
+               test_r >= -100 && test_r <= 100) {
+        state.aeb_test_state = (uint8_t)test_state;
+        state.applied_left = test_l; state.applied_right = test_r;
+        state.aeb_test_ms = now_ms();
     } else if (strcmp(line, "MOTOR:RUN") == 0 || strcmp(line, "MOTOR:STOP") == 0) {
         state.motor_running = strcmp(line, "MOTOR:RUN") == 0;
         state.motor_valid = true;

@@ -17,6 +17,9 @@ typedef struct {
     bool motor_running;
     bool brake_valid;
     bool brake_active;
+    uint8_t aeb_test_state;
+    int applied_left, applied_right;
+    uint32_t aeb_test_ms;
     uint32_t rx_frames;
     uint32_t tx_frames;
     uint32_t invalid_frames;
