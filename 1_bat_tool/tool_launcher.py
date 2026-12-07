@@ -24,12 +24,17 @@ def main():
         except OSError:
             raise SystemExit("Close the active LDW/FCW/LKA Tool first.")
         # Keep lock until OS process exit, including daemon workers.
+        code = 0
         try:
             importlib.import_module(MODULES[kind]).main()
+        except BaseException:
+            import traceback
+            traceback.print_exc()
+            code = 1
         finally:
             sys.stdout.flush()
             sys.stderr.flush()
-            os._exit(0)  # UI close callbacks must complete first; OS releases CPU/GPU/lock
+            os._exit(code)  # UI close callbacks must complete first; OS releases CPU/GPU/lock
 
 if __name__=="__main__":
     main()

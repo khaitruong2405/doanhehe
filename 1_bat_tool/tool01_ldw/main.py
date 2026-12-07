@@ -19,6 +19,7 @@ from PIL import Image, ImageTk
 
 from adas_core.perf_logger import PerfCsvLogger
 from tool_camera import Camera
+from adas_core.tool_protocol import pairing_key, exchange
 
 
 DEFAULTS = {
@@ -53,8 +54,7 @@ def detect_lanes_ldw(frame_bgr: np.ndarray, cfg: dict) -> tuple[np.ndarray, dict
 
     left_x, right_x = [], []
     if lines is not None:
-        for line in lines:
-            x1, y1, x2, y2 = line[0]
+        for x1, y1, x2, y2 in np.asarray(lines).reshape(-1, 4):
             if abs(x2 - x1) < 2:
                 continue
             slope = (y2 - y1) / (x2 - x1)
@@ -120,7 +120,9 @@ class LDWWindow(tk.Tk):
         self._last_warn_sent = ""
         self._client_id = uuid.uuid4().hex
         self._seq = 0
-        self._adas_key = os.environ.get("ADAS_KEY", "adas-cyd-2026")
+        self._adas_key = None
+        self._network_error = ''
+        self._last_real = False
 
         top = tk.Frame(self)
         top.pack(fill="x", padx=8, pady=6)
@@ -163,8 +165,11 @@ class LDWWindow(tk.Tk):
             self._cam = None
 
     def _on_mode_change(self):
+        if self._last_real:
+            self._send_cyd_warning('CLEAR')
         self._release_sources()
         m = self._mode.get()
+        self._last_real = m == 'real'
         if m == "video":
             if self._video_path:
                 self._cap = cv2.VideoCapture(self._video_path)
@@ -181,32 +186,25 @@ class LDWWindow(tk.Tk):
             "CLEAR": "LOST",
         }
         voice_state = state_map.get(state, "LOST")
+        if age_ms > 320:
+            voice_state = "LOST"
+            age_ms = 0
         if voice_state == self._last_warn_sent and voice_state in ("OK", "LOST"):
             return 0.0
         t0 = time.perf_counter_ns()
         self._seq += 1
         clamped_age = max(0, min(320, int(round(age_ms))))
         try:
-            conn = http.client.HTTPConnection(DEFAULTS["cyd_host"], 80, timeout=0.4)
-            body = json.dumps({
-                "protocol": 1,
-                "action": "ldw",
-                "state": voice_state,
-                "observed_age_ms": clamped_age,
-                "sequence": self._seq,
+            self._adas_key = self._adas_key or pairing_key()
+            exchange(DEFAULTS["cyd_host"], "/api/voice", {
+                "protocol": 1, "action": "ldw", "state": voice_state,
+                "observed_age_ms": clamped_age, "sequence": self._seq,
                 "client_id": self._client_id,
-            })
-            conn.request(
-                "POST",
-                "/api/voice",
-                body,
-                {"Content-Type": "application/json", "X-ADAS-Key": self._adas_key},
-            )
-            conn.getresponse().read()
-            conn.close()
+            }, self._adas_key)
             self._last_warn_sent = voice_state
-        except Exception:
-            pass
+            self._network_error = ""
+        except Exception as exc:
+            self._network_error = str(exc)
         return (time.perf_counter_ns() - t0) / 1e6
 
     def _tick(self):
@@ -223,8 +221,10 @@ class LDWWindow(tk.Tk):
             if ok:
                 frame = f
         elif self._cam is not None:
-            f, ts = self._cam.latest()
-            if f is not None:
+            sample = self._cam.latest()
+            if sample is not None:
+                image, camera_fps, ts = sample
+                f = cv2.cvtColor(__import__('numpy').asarray(image), cv2.COLOR_RGB2BGR)
                 age_ms = (time.monotonic() - ts) * 1000.0
                 if age_ms <= DEFAULTS["stale_ms"]:
                     frame = f
@@ -232,14 +232,14 @@ class LDWWindow(tk.Tk):
         if frame is not None:
             vis, info = detect_lanes_ldw(frame, DEFAULTS)
             proc_fps = 1000.0 / max(1.0, info["ms"])
-            lat_ms = self._send_cyd_warning(info["state"], age_ms) if m == "real" else 0.0
+            lat_ms = self._send_cyd_warning(info["state"], age_ms + info["ms"]) if m == "real" else 0.0
             self._logger.log(
                 mode=m,
                 proc_fps=proc_fps,
                 infer_ms=info["ms"],
                 frame_age_ms=age_ms,
                 http_latency_ms=lat_ms,
-                conn_state="OK" if m != "video" else "LOCAL_VIDEO",
+                conn_state=(self._network_error or "ACK") if m == "real" else "LOCAL_TEST",
                 warn_state=info["state"],
             )
             self._status.config(
@@ -250,14 +250,14 @@ class LDWWindow(tk.Tk):
             self._canvas.configure(image=img)
             self._canvas.image = img
         else:
-            self._send_cyd_warning("CLEAR")
+            if m == "real": self._send_cyd_warning("CLEAR")
             self._status.config(text=f"Mode: {m} | Cho du lieu camera/video...")
 
         self.after(20, self._tick)
 
     def _on_close(self):
         self._stop = True
-        self._send_cyd_warning("CLEAR")
+        if self._last_real: self._send_cyd_warning("CLEAR")
         self._release_sources()
         self.destroy()
 

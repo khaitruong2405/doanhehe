@@ -17,6 +17,7 @@ from PIL import Image, ImageTk
 
 from adas_core.perf_logger import PerfCsvLogger
 from tool_camera import Camera
+from adas_core.tool_protocol import pairing_key, exchange
 
 
 MODEL_PATH = Path(__file__).resolve().parent / "model" / "autonomous_vehicle.pt"
@@ -74,7 +75,9 @@ class FCWWindow(tk.Tk):
         self._model = None
         self._logger = PerfCsvLogger("FCW")
         self._last_warn_sent = ""
-        self._adas_key = os.environ.get("ADAS_KEY", "adas-cyd-2026")
+        self._adas_key = None
+        self._network_error = ''
+        self._last_real = False
 
         top = tk.Frame(self)
         top.pack(fill="x", padx=8, pady=6)
@@ -122,8 +125,11 @@ class FCWWindow(tk.Tk):
             self._cam = None
 
     def _on_mode_change(self):
+        if self._last_real:
+            self._send_cyd_warning('CLEAR')
         self._release_sources()
         m = self._mode.get()
+        self._last_real = m == 'real'
         if m == "video":
             if self._video_path:
                 self._cap = cv2.VideoCapture(self._video_path)
@@ -133,37 +139,28 @@ class FCWWindow(tk.Tk):
 
     def _fetch_stm32_dist_cm(self) -> float | None:
         try:
-            conn = http.client.HTTPConnection(DEFAULTS["cyd_host"], 80, timeout=0.25)
-            conn.request("GET", "/api/car/status")
-            resp = conn.getresponse()
-            raw = resp.read()
-            conn.close()
-            if resp.status == 200:
-                data = json.loads(raw)
-                if data.get("ecu_online") and data.get("distance_cm") is not None:
-                    return float(data["distance_cm"])
+            data = exchange(DEFAULTS["cyd_host"], "/api/car/status")
+            distance = data.get("distance_cm")
+            if data.get("ecu_online") is True and data.get("radar_clear") is False and type(distance) in (int,float) and 2 <= distance <= 400:
+                return float(distance)
         except Exception:
             pass
         return None
 
     def _send_cyd_warning(self, state: str):
-        if state == self._last_warn_sent:
+        now = time.monotonic()
+        if state == self._last_warn_sent and now - getattr(self, "_last_warn_at", 0) < .2:
             return 0.0
         t0 = time.perf_counter_ns()
         try:
-            conn = http.client.HTTPConnection(DEFAULTS["cyd_host"], 80, timeout=0.4)
-            body = json.dumps({"tool": "FCW", "state": state, "active": state in ("WARNING", "DANGER")})
-            conn.request(
-                "POST",
-                "/api/adas/fcw",
-                body,
-                {"Content-Type": "application/json", "X-ADAS-Key": self._adas_key},
-            )
-            conn.getresponse().read()
-            conn.close()
+            self._adas_key = self._adas_key or pairing_key()
+            exchange(DEFAULTS["cyd_host"], "/api/adas/fcw",
+                     {"state": state, "active": state in ("WARNING", "DANGER")}, self._adas_key)
             self._last_warn_sent = state
-        except Exception:
-            pass
+            self._last_warn_at = now
+            self._network_error = ""
+        except Exception as exc:
+            self._network_error = str(exc)
         return (time.perf_counter_ns() - t0) / 1e6
 
     def _tick(self):
@@ -180,8 +177,10 @@ class FCWWindow(tk.Tk):
             if ok:
                 frame = f
         elif self._cam is not None:
-            f, ts = self._cam.latest()
-            if f is not None:
+            sample = self._cam.latest()
+            if sample is not None:
+                image, camera_fps, ts = sample
+                f = cv2.cvtColor(__import__('numpy').asarray(image), cv2.COLOR_RGB2BGR)
                 age_ms = (time.monotonic() - ts) * 1000.0
                 if age_ms <= DEFAULTS["stale_ms"]:
                     frame = f
@@ -216,14 +215,14 @@ class FCWWindow(tk.Tk):
             stm32_dist = self._fetch_stm32_dist_cm() if m == "real" else None
             state, in_zone = evaluate_fcw_risk(boxes_xyxy, w, h, stm32_dist_cm=stm32_dist)
             proc_fps = 1000.0 / max(1.0, infer_ms)
-            lat_ms = self._send_cyd_warning(state) if m == "real" else 0.0
+            lat_ms = self._send_cyd_warning(state if age_ms + infer_ms <= 600 else "CLEAR") if m == "real" else 0.0
             self._logger.log(
                 mode=m,
                 proc_fps=proc_fps,
                 infer_ms=infer_ms,
                 frame_age_ms=age_ms,
                 http_latency_ms=lat_ms,
-                conn_state="OK" if m != "video" else "LOCAL_VIDEO",
+                conn_state=(self._network_error or "ACK") if m == "real" else "LOCAL_TEST",
                 warn_state=state,
                 use_cuda=self._use_cuda,
             )
@@ -235,14 +234,14 @@ class FCWWindow(tk.Tk):
             self._canvas.configure(image=img)
             self._canvas.image = img
         else:
-            self._send_cyd_warning("CLEAR")
+            if m == "real": self._send_cyd_warning("CLEAR")
             self._status.config(text=f"Mode: {m} | Cho du lieu camera/video...")
 
         self.after(20, self._tick)
 
     def _on_close(self):
         self._stop = True
-        self._send_cyd_warning("CLEAR")
+        if self._last_real: self._send_cyd_warning("CLEAR")
         self._release_sources()
         self._model = None
         gc.collect()

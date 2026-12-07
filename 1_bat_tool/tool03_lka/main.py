@@ -1,5 +1,6 @@
 """Tool 3 - LKA (Lane Keeping Assist): steering-only assist; Web CYD retains motion authority."""
 import http.client
+from adas_core.tool_protocol import pairing_key, lka_session
 import json
 import os
 import sys
@@ -230,13 +231,15 @@ class LKAWindow(tk.Tk):
         self.destroy()
 
     @staticmethod
-    def _post_assist(host, enabled, valid, trim, adas_key=None, generation=0):
-        key = adas_key or os.environ.get("ADAS_KEY", "adas-cyd-2026")
+    def _post_assist(host, enabled, valid, trim, adas_key=None, generation=None):
+        key = adas_key or pairing_key()
         cn = http.client.HTTPConnection(host, timeout=0.25)
         try:
             payload = {"enabled": enabled, "valid": valid, "trim": trim}
             if enabled:
-                payload["generation"] = int(generation)
+                if type(generation) is not int or not 0 <= generation <= 0xffffffff:
+                    raise ValueError("LKA generation required")
+                payload["generation"] = generation
             body = json.dumps(payload)
             cn.request("POST", "/api/car/assist_trim", body,
                        {"Content-Type": "application/json", "Connection": "close", "X-ADAS-Key": key})
@@ -273,7 +276,8 @@ class LKAWindow(tk.Tk):
                         curve = info["curve"]
                         trim = 0 if abs(curve) <= 5.0 else int(max(-15, min(15, round(curve * 0.35))))
                 try:
-                    reply = self._post_assist(host, enabled, valid, trim)
+                    generation = lka_session(host) if enabled else 0
+                    reply = self._post_assist(host, enabled, valid, trim, generation=generation)
                     last_off_host = None if enabled else host
                     with self._lock:
                         if self._assist_requested == enabled and self._cyd_host == host:
