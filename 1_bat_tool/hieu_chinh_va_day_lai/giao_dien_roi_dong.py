@@ -275,7 +275,7 @@ class GiaoDienTichHop(GiaoDienMoi):
         testing = getattr(self, '_video_window', None) is not None or getattr(self, '_simulation', None) is not None
         calibrating = self._metric_editor is not None
         self._live_ldw.submit(None if testing or calibrating else raw,float(self.thoi_diem_anh or 0.),self.cyd_ip,
-                              self.cac_vung,self._metric_cfg,self._body_cfg,self._cv_white.get())
+                              self.cac_vung,self._metric_cfg,self._body_cfg,getattr(self,'_live_v3_min_white',73))
         if raw is not self._cv_source:
             self._cv_source=raw;self._cv_stamp=float(self.thoi_diem_anh or 0.);self._cv_key=None
             if self._cv_active():self.ve_anh()
@@ -296,7 +296,7 @@ class GiaoDienTichHop(GiaoDienMoi):
                        http_latency_ms=self._live_ldw.http_ms,
                        conn_state="TEST_LOCAL" if testing else self._live_ldw.error or ("ACK" if self._live_ldw.ack_at and time.monotonic()-self._live_ldw.ack_at<1 else "NO_RECENT_ACK"),warn_state=state)
         if hasattr(self, '_ldw_info'):
-            self._ldw_info.configure(text=f'LDW: {state} | {reason} | pairs: {diag.get("observed_pairs", "--")} | near: {diag.get("near_cm", "--")} cm | LDW FPS: {rate:.1f} | CYD: {self.cyd_ip or "--"} | {self._live_ldw.error or ""}')
+            self._ldw_info.configure(text=f'LDW: {state} | {reason} | biên: {diag.get("observed_sides", "--")} | LDW FPS: {rate:.1f} | CYD: {self.cyd_ip or "--"} | {self._live_ldw.error or ""}')
         self._root.after(33,self._cv_tick)
 
     def _cv_clear(self,reason):

@@ -22,3 +22,29 @@ class TestLDWMetric(unittest.TestCase):
         state,diag=classify_ground(a,b,np.ones(3,dtype=bool),{"near_cm":0,"depth_cm":17})
         self.assertEqual(state,"LOST")
         self.assertEqual(diag["reason"],"NEAR_EVIDENCE_TOO_FAR")
+
+
+from hieu_chinh_va_day_lai.hinh_anh.ldw_live import classify_roi_sides, analyze_roi_frame, Confirm
+
+class TestLDWROI(unittest.TestCase):
+    def test_two_sides(self):
+        self.assertEqual(classify_roi_sides((.2,.9),(.8,.9),.4,.95)[0],"OK")
+    def test_one_side(self):
+        for a,b in [((.2,.9),None),(None,(.8,.9))]:
+            self.assertEqual(classify_roi_sides(a,b,.4,.95)[0],"OK")
+    def test_departure_with_one_side(self):
+        self.assertEqual(classify_roi_sides((.43,.9),None,.4,.95)[0],"LEFT")
+        self.assertEqual(classify_roi_sides(None,(.57,.9),.4,.95)[0],"RIGHT")
+    def test_distant_only_no_warning(self):
+        self.assertEqual(classify_roi_sides((.43,.6),None,.4,.95)[0],"OK")
+    def test_no_sides(self):
+        self.assertEqual(classify_roi_sides(None,None,.4,.95)[0],"LOST")
+    def test_blank_frame_without_metric(self):
+        roi={"lan":[(.2,.4),(.8,.4),(.95,.95),(.05,.95)]}
+        self.assertEqual(analyze_roi_frame(Image.new("RGB",(320,240)),roi,None,None,73)[0],"LOST")
+    def test_warning_confirmation(self):
+        c=Confirm()
+        self.assertEqual(c.update("RIGHT",1.0),"PENDING")
+        self.assertEqual(c.update("RIGHT",1.07),"PENDING")
+        self.assertEqual(c.update("RIGHT",1.14),"RIGHT")
+        self.assertEqual(c.update("OK",1.18),"OK")

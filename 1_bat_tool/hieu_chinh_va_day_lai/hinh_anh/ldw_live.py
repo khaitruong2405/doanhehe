@@ -19,6 +19,8 @@ import cv2
 from .lan_metric_v4 import CAR_W, WIDTH
 from .lan_cong_v6 import extract
 from .bev_theo_cm import TI_LE, chieu
+from .. import lan_dashcam
+from .lan_metric_v4 import mask_than
 
 LOG=logging.getLogger("tool1.ldw")
 FRAME_TTL=.32
@@ -120,6 +122,65 @@ def analyze_frame(image,roi,cfg,body,white):
     diag.setdefault("reason", "GEOMETRY_UNCONFIRMED" if state=="LOST" else "CONFIRMED_GEOMETRY")
     return state,diag
 
+# Perspective ROI LDW for model track; image units, not physical clearance.
+# A single visible boundary is evidence of a lane, not proof of departure.
+ROI_WARN_X = .12  # fraction of image width from optical centre; tune on track
+ROI_NEAR_FRACTION = .25  # evidence must reach lower quarter of calibrated ROI
+
+def classify_roi_sides(left, right, roi_top, roi_bottom):
+    """Each side: (observed x at last supported row, last supported y).
+    No extrapolated point, no assumption about the missing side.
+    OK means no confirmed warning, not verified safe clearance.
+    """
+    diag = {"observed_sides": int(left is not None)+int(right is not None),
+            "left_x": None if left is None else float(left[0]),
+            "right_x": None if right is None else float(right[0])}
+    if left is None and right is None:
+        return "LOST", dict(diag, reason="NO_LANE")
+    near = roi_bottom - ROI_NEAR_FRACTION*(roi_bottom-roi_top)
+    left_risk = left is not None and left[1]>=near and left[0]>=.5-ROI_WARN_X
+    right_risk = right is not None and right[1]>=near and right[0]<=.5+ROI_WARN_X
+    if left_risk and right_risk:
+        return "LOST", dict(diag, reason="AMBIGUOUS_BOTH_SIDES")
+    if left_risk:
+        return "LEFT", dict(diag, reason="LEFT_NEAR_CENTRE")
+    if right_risk:
+        return "RIGHT", dict(diag, reason="RIGHT_NEAR_CENTRE")
+    return "OK", dict(diag, reason="ONE_SIDE_OBSERVED" if diag["observed_sides"]==1 else "TWO_SIDES_OBSERVED")
+
+def analyze_roi_frame(image, roi, cfg, body, white):
+    """Use the same perspective candidates as the existing LDW preview.
+    Metric BEV is not a prerequisite; retain optional body mask and ROI.
+    """
+    frame = cv2.cvtColor(np.asarray(image.convert("RGB")), cv2.COLOR_RGB2BGR)
+    if body is not None and body.get("size") != list(image.size):
+        return "LOST", {"reason":"BODY_MASK_SIZE_MISMATCH"}
+    inputs = lan_dashcam.prepare(frame, .44, .74, roi=roi["lan"],
+                                 body=mask_than(image.size,body), white_min=white)
+    img, _, _, _, _, _, support = inputs
+    h,w = img.shape[:2]
+    lines = cv2.HoughLinesP(support,1,np.pi/180,9,
+                           minLineLength=max(8,round(h*.025)),maxLineGap=max(4,round(h*.025)))
+    top,bottom = min(p[1] for p in roi["lan"]),max(p[1] for p in roi["lan"])
+    if lines is None:
+        return classify_roi_sides(None,None,top,bottom)
+    lefts,rights = lan_dashcam.candidates(np.asarray(lines).reshape(-1,4)/[w,h,w,h])
+    pair = lan_dashcam.pick_pair(lefts,rights)
+    def endpoint(fit):
+        return (float(np.polyval(fit[1],fit[3])),float(fit[3]))
+    if pair is not None:
+        return classify_roi_sides(endpoint(pair[0]),endpoint(pair[1]),top,bottom)
+    if bool(lefts) != bool(rights):
+        fits = lefts or rights
+        first = endpoint(fits[0])
+        # Similar-strength competing boundaries: do not pick a warning arbitrarily.
+        if any(f[0]>=.8*fits[0][0] and abs(endpoint(f)[0]-first[0])>.07 for f in fits[1:]):
+            return "OK", {"reason":"ONE_SIDE_AMBIGUOUS","observed_sides":1}
+        return classify_roi_sides(first if lefts else None,first if rights else None,top,bottom)
+    if lefts or rights:
+        return "LOST", {"reason":"AMBIGUOUS_LANE_GEOMETRY","observed_sides":2}
+    return classify_roi_sides(None,None,top,bottom)
+
 class Confirm:
     def __init__(self):self.reset()
     def reset(self):self.side=None;self.since=0.;self.count=0;self.last=None
@@ -135,7 +196,7 @@ class Confirm:
 
 class LiveLDW:
     """Latest-only analysis and separate latest-only HTTP sender; GUI never waits for network."""
-    def __init__(self,analyze=analyze_frame):
+    def __init__(self,analyze=analyze_roi_frame):
         self.analyze=analyze;self.cv=threading.Condition();self.closed=False
         self.job=None;self.result=None;self.ip=None;self.config_id=None;self.last_stamp=None
         self.generation=0;self.sequence=0;self.client=uuid.uuid4().hex;self.key=None
