@@ -14,3 +14,5 @@ Default CSV and summary directory: data_chay/du_lieu_kiem_thu/radar_isolation/. 
 Restore explicitly:
   python firmware/ADAS/tests/aeb_host_20261207/build_stm32.py --ttc 1 --isolation 0 --output firmware/ADAS/Debug/ADAS_normal.elf
 Flash normal ELF and verify stopped state, sensor data and STOP before any further powered tests. Compare per-sensor valid/outside percentages and actual counts, echo widths, and no-rise/no-fall between isolated and ALL modes; no hardware result is asserted. A difference supports interaction/crosstalk hypothesis but cannot alone exclude power/geometry/timing. No observed difference does not prove hardware damage. Host and CI results must be checked on exact commit before flashing.
+
+Logger follow-up: reject stale, missing or malformed PWM as invalid polling data; never accept those rows for measurement or summary. A reported fresh integer nonzero applied PWM still aborts immediately, now with the exact PWM and validity/state context in terminal and raw CSV. No changes to firmware or safety thresholds. A single invalid telemetry poll is not proof of motor movement.

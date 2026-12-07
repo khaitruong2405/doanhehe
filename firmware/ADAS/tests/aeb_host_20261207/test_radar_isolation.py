@@ -1,5 +1,5 @@
 import unittest
-from radar_isolation import TAG, FINAL, decode, summary, startup_ready, default_output
+from radar_isolation import TAG, FINAL, decode, summary, startup_ready, default_output, require_zero_pwm
 
 class TestIsolation(unittest.TestCase):
     def test_modes_and_counters(self):
@@ -37,6 +37,19 @@ class TestIsolation(unittest.TestCase):
         self.assertEqual(p.parent.parts[-3:],("data_chay","du_lieu_kiem_thu","radar_isolation"))
         self.assertTrue(p.name.startswith("radar_isolation_"))
         self.assertEqual(p.suffix,".csv")
+    def test_pwm_guard(self):
+        d={"ecu_online":True,"aeb_test_valid":True,"applied_left":0,"applied_right":0}
+        require_zero_pwm(d)
+        for invalid in (None,"0",False,0.0):
+            with self.assertRaisesRegex(ValueError,"missing or malformed"):
+                require_zero_pwm(d|{"applied_left":invalid})
+        for actual in (-50,50):
+            with self.assertRaisesRegex(RuntimeError,"NONZERO PWM.*applied_left"):
+                require_zero_pwm(d|{"applied_left":actual})
+        with self.assertRaises(RuntimeError):
+            require_zero_pwm(d|{"applied_left":None,"applied_right":1})
+        with self.assertRaisesRegex(ValueError,"fresh zero-PWM"):
+            require_zero_pwm(d|{"aeb_test_valid":False})
     def test_inconsistent_counts(self):
         d=decode(0,[TAG|FINAL|1,1,100,999,999,401,5,47000,10,2,0,0,0])
         with self.assertRaises(ValueError): summary(d)

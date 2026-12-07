@@ -52,13 +52,28 @@ def default_output():
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     return root / "data_chay" / "du_lieu_kiem_thu" / "radar_isolation" / f"radar_isolation_{stamp}.csv"
 
+def pwm_context(data):
+    return {k:data.get(k) for k in ("ecu_online","aeb_test_valid","aeb_test_state",
+                                  "applied_left","applied_right","aeb_test_pwm",
+                                  "rx_frames","invalid_frames")}
+
+def require_zero_pwm(data):
+    """Reject missing/stale/malformed telemetry; abort on reported fresh nonzero PWM."""
+    ctx = pwm_context(data)
+    if ctx["aeb_test_valid"] is not True:
+        raise ValueError("fresh zero-PWM telemetry required: "+json.dumps(ctx))
+    values = (ctx["applied_left"],ctx["applied_right"])
+    if any(type(v) is int and v != 0 for v in values):
+        raise RuntimeError("NONZERO PWM: disconnect motor supply immediately; "+json.dumps(ctx))
+    if any(type(v) is not int for v in values):
+        raise ValueError("missing or malformed PWM telemetry: "+json.dumps(ctx))
+
 def startup_ready(data):
     """Require fresh early-boot live rows before accepting any tagged session."""
-    if not data.get("ecu_online") or not data.get("aeb_test_valid"):
-        return False
-    if data.get("applied_left") != 0 or data.get("applied_right") != 0:
+    if not data.get("ecu_online"):
         return False
     try:
+        require_zero_pwm(data)
         live, tagged = data["radar_diag"]
         if len(live) != 3 or len(tagged) != 3:
             return False
@@ -70,7 +85,7 @@ def startup_ready(data):
             return False
         ticks = [row[2] for row in live]
         return 0 < min(ticks) <= max(ticks) < 15000 and max(ticks)-min(ticks) <= 1200
-    except (KeyError, TypeError, ValueError, IndexError):
+    except (KeyError, TypeError, ValueError, IndexError, RuntimeError):
         return False
 
 def main():
@@ -109,8 +124,7 @@ def main():
                     data=json.load(response)
                 if not data.get("ok") or not data.get("ecu_online"):
                     raise ValueError("ECU offline")
-                if data.get("aeb_test_valid") and (data.get("applied_left")!=0 or data.get("applied_right")!=0):
-                    raise RuntimeError("NONZERO PWM: disconnect motor supply immediately")
+                require_zero_pwm(data)
                 if not armed:
                     if startup_ready(data):
                         armed=True
@@ -121,8 +135,6 @@ def main():
                     d=decode(i,row)
                     if d is None or d["stage"]!=expected:
                         continue
-                    if not data.get("aeb_test_valid") or data.get("applied_left")!=0 or data.get("applied_right")!=0:
-                        raise ValueError("fresh zero-PWM telemetry required")
                     if not d["final"]:
                         seen_live.add((expected,i))
                     if (expected,i) not in seen_live:
@@ -149,6 +161,10 @@ def main():
                         raise RuntimeError("incoherent final snapshot")
                     print(f"{MODES[expected][0]} complete",flush=True)
                     expected+=1
+            except RuntimeError as e:
+                writer.writerow({"pc_s":round(t-begin,3),"error":str(e)})
+                f.flush()
+                raise
             except (OSError,ValueError,KeyError,TypeError,IndexError) as e:
                 writer.writerow({"pc_s":round(t-begin,3),"error":str(e)})
             f.flush()
