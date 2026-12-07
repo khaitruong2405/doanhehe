@@ -13,6 +13,9 @@ if str(Path(__file__).resolve().parents[2]) not in sys.path:
 import cv2
 import numpy as np
 from PIL import Image, ImageTk
+from tkinter import messagebox
+from hieu_chinh_va_day_lai.hinh_anh.giao_dien_metric import BangHieuChinh
+from hieu_chinh_va_day_lai.hinh_anh.bev_theo_cm import doc, _ban_do_chieu
 
 from queue import Queue, Empty
 from collections import deque
@@ -110,6 +113,9 @@ class LKAWindow(tk.Tk):
         self._frames = Queue(1)
         self._msgs = Queue()
         self._latest = None
+        self._metric_raw = None
+        self._metric_path = Path(__file__).resolve().parents[1] / 'cau_hinh' / 'cau_hinh_bev_cm.json'
+        self._metric_window = None
         self._curve_history = deque(maxlen=20)
         self._history_cfg = None
         self.frame_id = 0
@@ -154,7 +160,9 @@ class LKAWindow(tk.Tk):
                        bg="#24272d", fg="#fbbf24", selectcolor="#14161a").pack(side="left", padx=4)
         tk.Button(ctrl, text="Mặc định", command=self.reset_cfg, bg="#475569", fg="white").pack(side="left", padx=4)
         tk.Button(ctrl, text="Lưu", command=self.save_cfg, bg="#2563eb", fg="white").pack(side="left", padx=4)
-        self.lbl_status = tk.Label(ctrl, text="Chờ camera_shared/latest.bin...", bg="#24272d", fg="#8be3aa")
+        tk.Button(ctrl, text='Hiệu chỉnh BEV cm', command=self._open_metric_calibration).pack(side='left', padx=4)
+        tk.Button(ctrl, text='BEV cm', command=self._open_metric_preview).pack(side='left', padx=4)
+        self.lbl_status = tk.Label(ctrl, text="Chờ camera trực tiếp...", bg="#24272d", fg="#8be3aa")
         self.lbl_status.pack(side="right", padx=8)
 
         grid = tk.Frame(self, bg="#14161a")
@@ -190,6 +198,62 @@ class LKAWindow(tk.Tk):
         self._assist_thread = threading.Thread(target=self._assist_worker, daemon=True)
         self._assist_thread.start()
         self.after(30, self._ui_tick)
+
+    def _metric_snapshot(self):
+        # Calibration and preview are observation only; disarm local assist first.
+        self.assist_var.set(False)
+        self._toggle_assist()
+        with self._lock:
+            sample = self._metric_raw
+        if sample is None or time.monotonic()-sample[1] > .5:
+            messagebox.showwarning("BEV cm", "Chưa có ảnh camera mới.", parent=self)
+            return None
+        return sample[0].copy()
+
+    def _open_metric_calibration(self):
+        raw = self._metric_snapshot()
+        if raw is None: return
+        if self._metric_window is not None and self._metric_window.winfo_exists():
+            self._metric_window.lift()
+            return
+        win = self._metric_window = tk.Toplevel(self)
+        win.title("Tool 3 - Hiệu chỉnh BEV centimet")
+        win.geometry("900x650")
+        holder = tk.Frame(win)
+        holder.pack(fill="both", expand=True)
+        class Adapter:
+            _root = win
+            man_hinh = holder
+            _cv_key = None
+            _metric_enabled = False
+            class Memory:
+                def reset(self): pass
+            _metric_memory = Memory()
+            def _metric_close(self): win.destroy()
+            def _dong_bo_doc(self): pass
+            def ve_anh(self): pass
+        BangHieuChinh(Adapter(), raw, self._metric_path)
+
+    def _open_metric_preview(self):
+        raw = self._metric_snapshot()
+        if raw is None: return
+        try:
+            cfg = doc(self._metric_path)
+            if list(raw.size) != cfg["size"]:
+                raise ValueError("Độ phân giải không khớp hiệu chỉnh")
+            _, mx, my, valid = _ban_do_chieu(json.dumps(cfg, sort_keys=True))
+            frame = cv2.remap(np.asarray(raw), mx, my, cv2.INTER_LINEAR)
+            frame[~valid] = 0
+        except Exception as exc:
+            messagebox.showwarning("BEV cm", str(exc), parent=self)
+            return
+        win = tk.Toplevel(self)
+        win.title("Tool 3 - BEV centimet (ảnh quan sát)")
+        photo = ImageTk.PhotoImage(Image.fromarray(frame).resize((640,480)), master=win)
+        label = tk.Label(win, image=photo)
+        label.image = photo
+        label.pack()
+        tk.Label(win, text="Ảnh tĩnh đã hiệu chỉnh, 3 px/cm trước khi phóng to; không điều khiển xe.").pack()
 
     def reset_cfg(self):
         for k, v in DEFAULTS.items():
@@ -313,6 +377,7 @@ class LKAWindow(tk.Tk):
                     self._history_cfg = cfg_key
                 o, m, r, info = process_lka_lane(bgr, cfg, self._curve_history)
                 with self._lock:
+                    self._metric_raw = (image, stamp)
                     self.frame_id += 1
                     self._latest = (self.frame_id, fps, o, m, r, info, stamp)
             except Empty:

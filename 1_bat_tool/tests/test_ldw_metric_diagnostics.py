@@ -15,3 +15,10 @@ class TestLDWMetric(unittest.TestCase):
         a=np.array([[-13.5,12],[-13.5,13],[-13.5,14]])
         b=a.copy();b[:,0]=13.5
         self.assertEqual(classify_ground(a,b,np.ones(3,dtype=bool),{"near_cm":0,"depth_cm":17})[0],"LOST")
+
+    def test_near_reason(self):
+        a=np.array([[-13.5,12],[-13.5,13],[-13.5,14]])
+        b=a.copy();b[:,0]=13.5
+        state,diag=classify_ground(a,b,np.ones(3,dtype=bool),{"near_cm":0,"depth_cm":17})
+        self.assertEqual(state,"LOST")
+        self.assertEqual(diag["reason"],"NEAR_EVIDENCE_TOO_FAR")

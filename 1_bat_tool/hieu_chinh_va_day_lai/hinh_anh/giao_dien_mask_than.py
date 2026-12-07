@@ -49,5 +49,5 @@ class BangMaskThan:
             self.path.parent.mkdir(parents=True,exist_ok=True)
             tmp=self.path.with_suffix('.tmp');tmp.write_text(json.dumps(cfg,indent=2),encoding='utf-8');tmp.replace(self.path)
         except Exception as exc:self.status.configure(text=str(exc));return
-        self.app._lka_control.reset();self.app._body_cfg=cfg;self.app._cv_key=None;self.app._metric_close();self.app._dong_bo_doc();self.app.ve_anh()
+        self.app._body_cfg=cfg;self.app._cv_key=None;self.app._metric_close();self.app._dong_bo_doc();self.app.ve_anh()
     def destroy(self):self.frame.destroy()

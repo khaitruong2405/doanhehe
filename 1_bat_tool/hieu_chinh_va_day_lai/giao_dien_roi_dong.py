@@ -123,6 +123,7 @@ class GiaoDienTichHop(GiaoDienMoi):
         self._metric_close();self._metric_editor=BangMaskThan(self,raw,self._body_path)
 
     def _metric_select(self,k):
+        if k != 'bev': return  # Metric calibration/preview belongs to Tool 3.
         if k == 'bev':
             self._bev_filtered = False
             self._cv_tune = False
@@ -272,7 +273,8 @@ class GiaoDienTichHop(GiaoDienMoi):
         # Keep a strong reference: each delivered Pillow image is a new object in Tool 01.
         raw=getattr(self,'anh_goc',None)
         testing = getattr(self, '_video_window', None) is not None or getattr(self, '_simulation', None) is not None
-        self._live_ldw.submit(None if testing else raw,float(self.thoi_diem_anh or 0.),self.cyd_ip,
+        calibrating = self._metric_editor is not None
+        self._live_ldw.submit(None if testing or calibrating else raw,float(self.thoi_diem_anh or 0.),self.cyd_ip,
                               self.cac_vung,self._metric_cfg,self._body_cfg,self._cv_white.get())
         if raw is not self._cv_source:
             self._cv_source=raw;self._cv_stamp=float(self.thoi_diem_anh or 0.);self._cv_key=None
@@ -288,13 +290,13 @@ class GiaoDienTichHop(GiaoDienMoi):
         mode = "screen_cam" if getattr(self,"_simulation",None) is not None else "video" if testing else "real"
         age = (time.monotonic()-result[0])*1000 if result else None
         if age is not None and age>320: state="LOST";reason="STALE_FRAME"
-        if testing: state="TEST_LOCAL";reason="CYD_WARNING_DISABLED"
+        if testing or calibrating: state="TEST_LOCAL";reason="CYD_WARNING_DISABLED"
         self._perf.log(mode=mode,cam_fps=getattr(self,"_camera_fps",0),proc_fps=rate,
                        infer_ms=self._live_ldw.infer_ms,frame_age_ms=age,
                        http_latency_ms=self._live_ldw.http_ms,
                        conn_state="TEST_LOCAL" if testing else self._live_ldw.error or ("ACK" if self._live_ldw.ack_at and time.monotonic()-self._live_ldw.ack_at<1 else "NO_RECENT_ACK"),warn_state=state)
         if hasattr(self, '_ldw_info'):
-            self._ldw_info.configure(text=f'LDW: {state} | {reason} | pairs: {diag.get("observed_pairs", "--")} | LDW FPS: {rate:.1f} | CYD: {self.cyd_ip or "--"} | {self._live_ldw.error or ""}')
+            self._ldw_info.configure(text=f'LDW: {state} | {reason} | pairs: {diag.get("observed_pairs", "--")} | near: {diag.get("near_cm", "--")} cm | LDW FPS: {rate:.1f} | CYD: {self.cyd_ip or "--"} | {self._live_ldw.error or ""}')
         self._root.after(33,self._cv_tick)
 
     def _cv_clear(self,reason):

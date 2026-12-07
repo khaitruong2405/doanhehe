@@ -46,7 +46,8 @@ def classify_pairs(pairs,H,cfg):
     return classify_ground(l,r,vl&vr,cfg)
 
 def classify_ground(l,r,valid,cfg):
-    if len(l)<3 or cfg["near_cm"]>NEAR_MAX_CM:return "LOST",None
+    if cfg["near_cm"]>NEAR_MAX_CM:return "LOST",{"reason":"CALIBRATION_NEAR_TOO_FAR","near_cm":cfg["near_cm"]}
+    if len(l)<3:return "LOST",{"reason":"INSUFFICIENT_NEAR_PAIRS"}
     z=(l[:,1]+r[:,1])/2
     valid=valid&(np.abs(l[:,1]-r[:,1])<=2.5)&(r[:,0]>l[:,0])
     valid &= (np.minimum(l[:,1],r[:,1])>=max(0.,cfg["near_cm"])-.1)
@@ -54,12 +55,12 @@ def classify_ground(l,r,valid,cfg):
     width=r[:,0]-l[:,0]
     valid &= (width>=WIDTH*(1-WIDTH_TOLERANCE))&(width<=WIDTH*(1+WIDTH_TOLERANCE))
     idx=np.flatnonzero(valid)
-    if len(idx)<3:return "LOST",None
+    if len(idx)<3:return "LOST",{"reason":"PAIR_GEOMETRY_REJECTED","valid_pairs":len(idx)}
     idx=idx[np.argsort(z[idx])]
-    if z[idx[0]]>NEAR_MAX_CM:return "LOST",None
+    if z[idx[0]]>NEAR_MAX_CM:return "LOST",{"reason":"NEAR_EVIDENCE_TOO_FAR","near_cm":float(z[idx[0]])}
     # Two separate rows near the front; reject inconsistent lateral evidence.
     near=idx[z[idx]<=z[idx[0]]+5.]
-    if len(near)<2 or np.ptp(z[near])<.5:return "LOST",None
+    if len(near)<2 or np.ptp(z[near])<.5:return "LOST",{"reason":"INSUFFICIENT_NEAR_SPAN","near_cm":float(z[idx[0]])}
     left=-CAR_W/2-l[near,0];right=r[near,0]-CAR_W/2
     lc,rc=float(np.median(left)),float(np.median(right))
     diag={"left_clearance_cm":lc,"right_clearance_cm":rc,"near_cm":float(z[idx[0]]),"width_cm":float(np.median(width[near]))}
@@ -116,7 +117,7 @@ def analyze_frame(image,roi,cfg,body,white):
     state, diag = classify_ground(pairs[:,0],pairs[:,1],np.ones(len(pairs),dtype=bool),cfg)
     diag = dict(diag or {})
     diag["observed_pairs"] = len(pairs)
-    diag["reason"] = "INSUFFICIENT_NEAR_PAIRS" if state=="LOST" and len(pairs)<3 else "GEOMETRY_UNCONFIRMED" if state=="LOST" else "CONFIRMED_GEOMETRY"
+    diag.setdefault("reason", "GEOMETRY_UNCONFIRMED" if state=="LOST" else "CONFIRMED_GEOMETRY")
     return state,diag
 
 class Confirm:
@@ -155,9 +156,9 @@ class LiveLDW:
             if config_id!=self.config_id or ip!=self.ip:
                 self.generation+=1;self.result=None;self.job=None;self.last_stamp=None
                 self.config_id=config_id;self.ip=ip;self.cv.notify_all()
-            if image is None or not 0<=now-stamp<=FRAME_TTL or cfg is None:
-                if self.result is not None or self.job is not None:
-                    self.generation+=1;self.result=None;self.job=None;self.cv.notify_all()
+            if image is None or not 0<=now-stamp<=FRAME_TTL :
+                if self.result is not None or self.job is not None or self.last_stamp is not None:
+                    self.generation+=1;self.result=None;self.job=None;self.last_stamp=None;self.cv.notify_all()
                 return
             if stamp==self.last_stamp:return
             self.last_stamp=stamp

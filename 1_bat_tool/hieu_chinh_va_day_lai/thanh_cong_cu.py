@@ -187,18 +187,8 @@ class Toolbar:
         options.extend((
             ('', None),
             ('Điều chỉnh ngưỡng / mask thân xe', lambda: xem_lan_live_v3.settings(self)),
-            ('Hiệu chỉnh BEV centimet', lambda: self.calibrate_bev()),
-            ('BEV centimet', lambda: self.metric_bev()),
         ))
         return options
-
-    def calibrate_bev(self):
-        self.show_live('process', 'bev')
-        self.app._metric_select('cal')
-
-    def metric_bev(self):
-        self.show_live('process', 'bev')
-        self.app._metric_select('cm')
 
     def lane_menu(self):
         return [
