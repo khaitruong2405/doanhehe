@@ -2,7 +2,7 @@
 import threading
 import time
 from adas_core.tool_protocol import exchange,pairing_key
-from .risk import fuse
+from .risk import fuse, radar_evidence
 
 class FCWNetwork:
     def __init__(self):
@@ -36,18 +36,17 @@ class FCWNetwork:
                 self.job=None
             dist=None
             clear=False
+            complete=False
             err=""
             lat=None
             if vision!="CLEAR":
                 try:
+                    started=time.monotonic()
                     data=exchange(host,"/api/car/status")
-                    d=data.get("distance_cm")
-                    if data.get("ecu_online") is True:
-                        clear=data.get("radar_clear") is True
-                        if data.get("radar_clear") is False and type(d) in (int,float) and 2<=d<=400:dist=float(d)
+                    dist,clear,complete=radar_evidence(data,(time.monotonic()-started)*1000)
                 except Exception as exc:err="Radar: "+str(exc)
                 if not stamp or not 0<=time.monotonic()-stamp<=.6:vision="UNKNOWN"
-                state,source=fuse(vision,dist,clear)
+                state,source=fuse(vision,dist,clear,complete)
             else:
                 state,source="CLEAR","LOCAL_DISABLED"
             with self.lock:

@@ -9,6 +9,7 @@
 static portMUX_TYPE observation_lock=portMUX_INITIALIZER_UNLOCKED;
 static uint32_t camera_stamp;
 extern bool gateway_voice_aeb_applied(void);
+extern bool gateway_voice_lka_applied(void);
 static bool camera_seen, camera_online, lane_known;
 static int prediction;
 void voice_camera_observation(bool online,int turn,bool lane) {
@@ -39,8 +40,8 @@ void voice_monitor_tick(void) {
  voice_event_set(V_LANE_LOST,seen&&online&&!lane,2000);
  voice_event_set(V_PREDICT_LEFT,seen&&online&&lane&&turn==-1,1800);
  voice_event_set(V_PREDICT_RIGHT,seen&&online&&lane&&turn==1,1800);
- int aid=get_var_alert_id();
- voice_event_set(V_FCW,s.ecu_online&&get_var_adas_fcw()&&aid==5,2000);
+ voice_event_set(V_FCW,get_var_adas_fcw()&&gateway_state_get_fcw()!=0,1500);
+ voice_event_set(V_LKA,get_var_adas_lka()&&gateway_voice_lka_applied(),500);
  /* LDW comes exclusively from authenticated, fresh Tool 1 observations. */
  voice_ldw_gate(get_var_adas_ldw());
  /* BRAKE:ON is confirmed MCU telemetry. Do not equate a preview or requested PWM with braking. */

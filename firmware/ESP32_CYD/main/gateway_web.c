@@ -25,6 +25,7 @@ static void set_camera_error(int error) {portENTER_CRITICAL(&web_lock);camera_er
 static httpd_handle_t camera_server;
 extern volatile uint32_t g_last_cmd_ts_ms;
 extern bool gateway_voice_aeb_applied(void);
+extern bool gateway_voice_lka_applied(void);
 
 static void source_copy(char out[16]) {
     portENTER_CRITICAL(&web_lock);
@@ -63,10 +64,16 @@ static cJSON *body_json(httpd_req_t *r) {
 static void speaker_json(char *out,size_t capacity) {
     voice_settings_t s;voice_settings_get(&s);
     int side=get_var_adas_ldw()?voice_ldw_side():0;
-    snprintf(out,capacity,"{\"ok\":true,\"ready\":%s,\"enabled\":%s,\"ldw_side\":%d}",s.ready?"true":"false",s.enabled?"true":"false",side);
+    gateway_snapshot_t snap; gateway_state_snapshot(&snap);
+    bool aeb = snap.ecu_online && get_var_adas_aeb() &&
+        ((snap.brake_valid && snap.brake_active) || gateway_voice_aeb_applied());
+    int fcw = get_var_adas_fcw() ? gateway_state_get_fcw() : 0;
+    bool lka = get_var_adas_lka() && gateway_voice_lka_applied();
+    snprintf(out,capacity,"{\"ok\":true,\"ready\":%s,\"enabled\":%s,\"ldw_side\":%d,\"voice_protocol\":1,\"aeb_active\":%s,\"fcw_level\":%d,\"lka_active\":%s}",
+        s.ready?"true":"false",s.enabled?"true":"false",side,aeb?"true":"false",fcw,lka?"true":"false");
 }
 static esp_err_t speaker_status(httpd_req_t *r) {
-    char out[128];speaker_json(out,sizeof(out));
+    char out[256];speaker_json(out,sizeof(out));
     httpd_resp_set_type(r,"application/json");httpd_resp_set_hdr(r,"Cache-Control","no-store");
     return httpd_resp_sendstr(r,out);
 }

@@ -172,6 +172,8 @@ static void update_telemetry_ui(void) {
         aid = 4; // Phat hien vat can ben trai
     } else if (snap.ecu_online && snap.dist_fr >= 2 && snap.dist_fr <= 60) {
         aid = 3; // Phat hien vat can ben phai
+    } else if (get_var_adas_fcw() && gateway_state_get_fcw()!=0) {
+        aid = gateway_state_get_fcw()==2 ? 5 : 2;
     } else if (ldw_side!=0) {
         aid=ldw_side<0?6:7;
     } else if (snap.ecu_online && snap.distance_valid && snap.distance_cm <= 150) {

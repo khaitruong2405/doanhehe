@@ -1,6 +1,7 @@
 #include "vars.h"
 #include "gateway_wifi.h"
 #include "gateway_http.h"
+#include "gateway_state.h"
 #include <string.h>
 
 static bool s_is_tab_home = true;
@@ -96,7 +97,7 @@ bool get_var_adas_ldw() { return s_adas_ldw; }
 void set_var_adas_ldw(bool value) { s_adas_ldw = value; }
 
 bool get_var_adas_fcw() { return s_adas_fcw; }
-void set_var_adas_fcw(bool value) { s_adas_fcw = value; }
+void set_var_adas_fcw(bool value) { s_adas_fcw = value; if (!value) gateway_state_set_fcw(0); }
 
 bool get_var_adas_lka() { return s_adas_lka; }
 void set_var_adas_lka(bool value) { s_adas_lka = value; }

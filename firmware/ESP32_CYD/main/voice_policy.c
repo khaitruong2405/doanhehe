@@ -86,5 +86,5 @@ void vp_consume_at(voice_policy_t *p,int id,uint32_t now) {
 /* Only actual warning categories may produce sound in the simplified build. */
 bool voice_warning_event(int id) {
  return id==V_FCW||id==V_AEB||id==V_LDW_LEFT||id==V_LDW_RIGHT||
-        id==V_LANE_LOST||id==V_CAMERA_LOST||id==V_ECU_LOST;
+        id==V_LKA||id==V_LANE_LOST||id==V_CAMERA_LOST||id==V_ECU_LOST;
 }

@@ -229,7 +229,7 @@ static esp_err_t index_handler(httpd_req_t *req) {
 static esp_err_t status_handler(httpd_req_t *req) {
     gateway_snapshot_t snap;
     gateway_state_snapshot(&snap);
-    enum { status_capacity = 3328 };
+    enum { status_capacity = 3584 };
     static char buf[status_capacity];
     portENTER_CRITICAL(&state_lock);
     float st_req = g_steering_requested;
@@ -302,7 +302,9 @@ static esp_err_t status_handler(httpd_req_t *req) {
     radar_diag_json[du++]=']';radar_diag_json[du]=0;
     char web_metadata[256];
     gateway_web_metadata(web_metadata, sizeof(web_metadata));
-    char adas_meta[384],speaker_meta[128];
+    char adas_meta[384],speaker_meta[256];
+    uint32_t radar_age = snap.fcw_radar_rx_ms ? ttc_now - snap.fcw_radar_rx_ms : UINT32_MAX;
+    bool fcw_radar_fresh = snap.ecu_online && radar_age <= 350U;
     gateway_web_telemetry_json(adas_meta,sizeof(adas_meta),speaker_meta,sizeof(speaker_meta));
     int length = snprintf(buf, status_capacity,
              "{\"ok\":true,\"steering_requested\":%.3f,\"steering_effective\":%.3f,\"throttle_cmd\":%.3f,"
@@ -310,6 +312,7 @@ static esp_err_t status_handler(httpd_req_t *req) {
              "\"control_source\":\"%s\",\"control_mode\":\"%s\",\"command_valid\":%s,\"firmware_version\":\"cyd-adas-v3.0-auto-web\",\"auto_epoch\":%lu,"
              "\"distance_cm\":%d,\"rear_cm\":-1,\"alert\":false,\"trim\":%d,\"ecu_online\":%s,\"radar_clear\":%s,"
              "\"radar_no_target_value\":401,\"radar_left_cm\":%d,\"radar_right_cm\":%d,\"radar_center_cm\":%d,"
+             "\"fcw_radar_fresh\":%s,\"fcw_radar_age_ms\":%lu,\"fcw_radar_cm\":%d,\"fcw_radar_complete\":%s,"
              "\"rx_frames\":%lu,\"invalid_frames\":%lu,"
              "\"requested_mode\":\"%s\",\"motion_state\":\"%s\",\"auto_stop_reason\":\"%s\",\"aeb_test_state\":%u,\"aeb_test_detail\":%u,\"aeb_test_pwm\":%u,\"aeb_test_valid\":%s,\"aeb_ttc_actuation\":%s,\"applied_left\":%d,\"applied_right\":%d,\"ttc\":%s,\"radar_diag\":%s,\"web\":%s,\"adas\":%s,\"speaker\":%s}",
              st_req, st_eff, th_cmd, h_cmd, ml, mr,
@@ -318,6 +321,9 @@ static esp_err_t status_handler(httpd_req_t *req) {
              snap.distance_valid ? snap.distance_cm : -1, s_steer_trim,
              snap.ecu_online ? "true" : "false", snap.radar_clear ? "true" : "false",
              snap.dist_fl, snap.dist_fr, snap.dist_fc,
+             fcw_radar_fresh ? "true" : "false", (unsigned long)radar_age,
+             fcw_radar_fresh ? snap.fcw_radar_cm : 999,
+             fcw_radar_fresh && snap.fcw_radar_complete ? "true" : "false",
              (unsigned long)snap.rx_frames, (unsigned long)snap.invalid_frames,
              !effective_manual && requested_auto ? "AUTO" : "MANUAL",
              !effective_manual && requested_auto ? (lane_fresh ? "AUTO_COMMAND_FRESH" : "AUTO_WAIT_GUIDANCE") : "MANUAL",
@@ -992,10 +998,15 @@ static esp_err_t fcw_post_handler(httpd_req_t *req) {
         cJSON_Delete(root);
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Expected state and active");
     }
-    bool active = cJSON_IsTrue(act) &&
-                  (strcmp(st->valuestring, "WARNING") == 0 || strcmp(st->valuestring, "DANGER") == 0);
+    int level = strcmp(st->valuestring, "DANGER") == 0 ? 2 :
+                strcmp(st->valuestring, "WARNING") == 0 ? 1 : 0;
+    bool known = level || strcmp(st->valuestring, "SAFE") == 0 ||
+                 strcmp(st->valuestring, "CLEAR") == 0;
+    bool active = cJSON_IsTrue(act);
     cJSON_Delete(root);
-    gateway_state_set_alert(active ? 2 : 0, active ? 1500 : 0);
+    if (!known || active != (level != 0))
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid FCW state");
+    gateway_state_set_fcw(get_var_adas_fcw() ? level : 0);
     httpd_resp_set_type(req, "application/json");
     return httpd_resp_sendstr(req, "{\"ok\":true}");
 }
@@ -1263,3 +1274,22 @@ bool gateway_voice_aeb_applied(void) {
 /* CYD_LKA_SESSION_V1 */
 
 /* CYD_COMBINED_ADAS_POLL_V1 */
+
+/* Read-only observation of a currently applied nonzero LKA correction. */
+bool gateway_voice_lka_applied(void) {
+    gateway_snapshot_t snap; gateway_state_snapshot(&snap);
+    uint32_t now = (uint32_t)(esp_timer_get_time()/1000ULL);
+    portENTER_CRITICAL(&state_lock);
+    bool active = s_mode_manual && s_manual_driving && s_assist_forward_active &&
+        s_assist_enabled && s_assist_valid && !s_assist_blocked &&
+        (uint32_t)(now - s_assist_trim_ms) <= 500U &&
+        (uint32_t)(now - s_manual_cmd_received_ms) <= 500U &&
+        g_last_manual_left != g_last_manual_right &&
+        gateway_web_lka_generation(s_assist_generation);
+    portEXIT_CRITICAL(&state_lock);
+    return active && snap.ecu_online && snap.aeb_test_ms &&
+        (uint32_t)(now - snap.aeb_test_ms) <= 350U &&
+        snap.applied_left != snap.applied_right &&
+        snap.applied_left <= 0 && snap.applied_right <= 0 &&
+        !(snap.brake_valid && snap.brake_active);
+}

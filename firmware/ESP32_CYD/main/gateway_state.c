@@ -10,6 +10,8 @@ static portMUX_TYPE state_lock = portMUX_INITIALIZER_UNLOCKED;
 static gateway_snapshot_t state;
 static int s_override_alert_id = 0;
 static uint32_t s_override_alert_expire_ms = 0;
+static int fcw_level;
+static uint32_t fcw_until;
 static uint32_t now_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000ULL); }
 
 void gateway_state_set_alert(int alert_id, uint32_t hold_ms) {
@@ -31,10 +33,26 @@ int gateway_state_get_active_alert(void) {
     return id;
 }
 
+void gateway_state_set_fcw(int level) {
+    portENTER_CRITICAL(&state_lock);
+    fcw_level = level == 1 || level == 2 ? level : 0;
+    fcw_until = now_ms() + 1500U;
+    portEXIT_CRITICAL(&state_lock);
+}
+
+int gateway_state_get_fcw(void) {
+    portENTER_CRITICAL(&state_lock);
+    int level = (int32_t)(fcw_until - now_ms()) > 0 ? fcw_level : 0;
+    portEXIT_CRITICAL(&state_lock);
+    return level;
+}
+
 void gateway_state_init(void) {
     portENTER_CRITICAL(&state_lock);
     memset(&state, 0, sizeof(state));
     state.dist_fl = state.dist_fr = state.dist_fc = 999;
+    state.fcw_radar_cm = 999;
+    fcw_level = 0; fcw_until = 0;
     state.distance_cm = state.rear_distance_cm = 999;
     portEXIT_CRITICAL(&state_lock);
 }
@@ -101,6 +119,11 @@ void gateway_state_on_line(const char *line) {
         if (fr >= 2 && fr <= 400 && fr < min_obj) min_obj = fr;
         if (fc >= 2 && fc <= 400 && fc < min_obj) min_obj = fc;
 
+        /* F103 RADAR fields already enforce accepted-sample age. DIST can
+         * arrive independently and must not overwrite this FCW snapshot. */
+        state.fcw_radar_rx_ms = now_ms();
+        state.fcw_radar_complete = complete;
+        state.fcw_radar_cm = min_obj <= 400 ? min_obj : (complete ? 401 : 999);
         if (min_obj <= 400) {
             /* Preserve the measured obstacle; never mark a partial scan clear. */
             state.distance_valid = true;

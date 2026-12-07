@@ -11,6 +11,9 @@ typedef struct {
 typedef struct {
     bool ecu_online;
     bool distance_valid;
+    uint32_t fcw_radar_rx_ms;
+    int fcw_radar_cm;
+    bool fcw_radar_complete;
     bool radar_clear; /* 401 sentinel: all completed echoes beyond measurement range. */
     int distance_cm;
     bool rear_valid;
@@ -44,3 +47,7 @@ void gateway_state_snapshot(gateway_snapshot_t *out);
 void gateway_state_note_tx(void);
 void gateway_state_set_alert(int alert_id, uint32_t hold_ms);
 int gateway_state_get_active_alert(void);
+/* FCW-only state; independent of generic alert and actuation. */
+void gateway_state_set_fcw(int level);
+int gateway_state_get_fcw(void);
+
