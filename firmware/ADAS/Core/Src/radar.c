@@ -278,6 +278,15 @@ static void publish(uint8_t index, uint32_t status, uint32_t echo_us)
         radar_readings[index].last_update_ms = HAL_GetTick();
         radar_readings[index].batches++;
     } else if (status == 5U) {
+        /* During a transition retain the nearer of the last raw and
+           filtered obstacle readings. Never retain a larger median
+           in place of a recently observed nearer obstacle. */
+        if (range_state[index] == RANGE_MEASURED &&
+            radar_readings[index].raw_cm >= 2U &&
+            radar_readings[index].raw_cm <= 400U &&
+            radar_readings[index].raw_cm < radar_readings[index].distance_cm) {
+            radar_readings[index].distance_cm = radar_readings[index].raw_cm;
+        }
         failures[index]=0;
         if (outside_count[index]<RADAR_OUTSIDE_CONFIRM_COUNT) outside_count[index]++;
         range_state[index] = RANGE_PENDING;
@@ -354,13 +363,28 @@ static uint32_t fresh_distance(uint8_t index)
     uint32_t limit=range_limit(index);
     uint32_t now=HAL_GetTick();
     uint32_t d=radar_readings[index].distance_cm;
-    /* Measurement liveness and accepted-distance age are independent.
-       Pending long echoes do not renew or clear an old obstacle. */
+    /* A completed sample is evidence of liveness, not proof of clearance.
+       Missing/stale samples and actual measurement errors remain invalid. */
     if (range_state[index]==RANGE_UNKNOWN || now-sample_ms[index]>limit ||
-        now-radar_readings[index].last_update_ms>limit || d==RADAR_INVALID)
+        d==RADAR_INVALID)
         return RADAR_INVALID;
-    if (range_state[index]==RANGE_PENDING && d==RADAR_NO_TARGET)
-        return RADAR_INVALID;
+    uint32_t accepted_age = now-radar_readings[index].last_update_ms;
+    if (range_state[index]==RANGE_PENDING) {
+        /* Bridge only the finite confirmation window: two pending samples
+           and the wait for the third. Keep the previous measured obstacle,
+           never a previous NO_TARGET, and never renew its timestamp.
+           A gap exceeding freshness breaks the streak in publish().
+           The absolute bound also prevents indefinite retention. */
+        uint32_t cadence = (index==RADAR_CENTER_INDEX ? 2U : 4U)
+                           * RADAR_TRIGGER_PERIOD_MS;
+        uint32_t pending_limit = 2U*cadence + limit;
+        if (d<2U || d>400U || outside_count[index]==0U ||
+            outside_count[index]>=RADAR_OUTSIDE_CONFIRM_COUNT ||
+            accepted_age>pending_limit)
+            return RADAR_INVALID;
+        return d;
+    }
+    if (accepted_age>limit) return RADAR_INVALID;
     return d;
 }
 
