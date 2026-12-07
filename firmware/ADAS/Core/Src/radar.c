@@ -92,7 +92,7 @@ void Radar_Init(void)
     next_sensor = 0U;
     radar_enabled = 1U;
     for (uint8_t i = 0; i < RADAR_COUNT; i++) {
-        radar_readings[i] = (RadarReading){RADAR_INVALID, RADAR_INVALID, 0, 2, 0, 0, 0};
+        radar_readings[i] = (RadarReading){.distance_cm=RADAR_INVALID, .raw_cm=RADAR_INVALID, .status=2U};
         filters[i] = (RadarFilter){0};
         ttc_reset(i);
         failures[i] = outside_count[i] = 0U;

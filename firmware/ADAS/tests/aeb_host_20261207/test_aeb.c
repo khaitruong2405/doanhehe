@@ -58,6 +58,7 @@ int main(void){
     reset_test();all(12);cmd("M:-40,-40");Motor_Process();pair(0,0);
     Radar_Init();all(60);cmd("M:-40,-40");Motor_Process();pair(0,0);
     cmd("STOP");cmd("M:-40,-40");Motor_Process();pair(-40,-40);
+    cmd("ADAS:ON");pair(-40,-40); /* repeated enable is idempotent */
     cmd("STOP");pair(0,0);
     puts("PASS manual latch and explicit release");
 

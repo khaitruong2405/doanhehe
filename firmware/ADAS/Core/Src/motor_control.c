@@ -149,10 +149,13 @@ uint8_t Motor_OnLine(const char *line)
         return 1U;
     }
     if (strcmp(line, "ADAS:ON") == 0 || strcmp(line, "ADAS:OFF") == 0) {
-        uint8_t was_active = motor_aeb_test_state == 1U;
-        Motor_EmergencyStop();
-        adas_sensor_guard_enabled = strcmp(line, "ADAS:ON") == 0;
-        if (was_active && !adas_sensor_guard_enabled) motor_aeb_test_state=3U;
+        uint8_t next = strcmp(line, "ADAS:ON") == 0;
+        if (next != adas_sensor_guard_enabled) {
+            uint8_t was_active = motor_aeb_test_state == 1U;
+            Motor_EmergencyStop();
+            adas_sensor_guard_enabled = next;
+            if (was_active && !next) motor_aeb_test_state=3U;
+        }
         return 1U;
     }
     if (strcmp(line, "AEB:ON") == 0 || strcmp(line, "AEB:OFF") == 0) {
