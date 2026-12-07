@@ -48,3 +48,18 @@ class TestLDWROI(unittest.TestCase):
         self.assertEqual(c.update("RIGHT",1.07),"PENDING")
         self.assertEqual(c.update("RIGHT",1.14),"RIGHT")
         self.assertEqual(c.update("OK",1.18),"OK")
+
+    def test_center_offset_left(self):
+        state,diag=classify_roi_sides((.32,.9),(.82,.9),.4,.95)
+        self.assertEqual(state,"LEFT")
+        self.assertLess(diag["offset_ratio"],0)
+    def test_center_offset_right(self):
+        state,diag=classify_roi_sides((.18,.9),(.68,.9),.4,.95)
+        self.assertEqual(state,"RIGHT")
+        self.assertGreater(diag["offset_ratio"],0)
+    def test_center_offset_small(self):
+        self.assertEqual(classify_roi_sides((.24,.9),(.79,.9),.4,.95)[0],"OK")
+    def test_no_offset_from_different_rows(self):
+        state,diag=classify_roi_sides((.32,.85),(.82,.9),.4,.95)
+        self.assertEqual(state,"OK")
+        self.assertNotIn("offset_ratio",diag)

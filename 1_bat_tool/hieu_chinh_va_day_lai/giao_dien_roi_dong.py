@@ -296,7 +296,9 @@ class GiaoDienTichHop(GiaoDienMoi):
                        http_latency_ms=self._live_ldw.http_ms,
                        conn_state="TEST_LOCAL" if testing else self._live_ldw.error or ("ACK" if self._live_ldw.ack_at and time.monotonic()-self._live_ldw.ack_at<1 else "NO_RECENT_ACK"),warn_state=state)
         if hasattr(self, '_ldw_info'):
-            self._ldw_info.configure(text=f'LDW: {state} | {reason} | biên: {diag.get("observed_sides", "--")} | LDW FPS: {rate:.1f} | CYD: {self.cyd_ip or "--"} | {self._live_ldw.error or ""}')
+            offset = diag.get("offset_ratio")
+            offset_text = "--" if offset is None else f"{offset:+.1%}"
+            self._ldw_info.configure(text=f'LDW: {state} | {reason} | biên: {diag.get("observed_sides", "--")} | lệch tâm: {offset_text} | LDW FPS: {rate:.1f} | CYD: {self.cyd_ip or "--"} | {self._live_ldw.error or ""}')
         self._root.after(33,self._cv_tick)
 
     def _cv_clear(self,reason):

@@ -124,6 +124,7 @@ def analyze_frame(image,roi,cfg,body,white):
 
 # Perspective ROI LDW for model track; image units, not physical clearance.
 # A single visible boundary is evidence of a lane, not proof of departure.
+ROI_CENTER_WARN = .10  # fraction of observed lane width; provisional track setting
 ROI_WARN_X = .12  # fraction of image width from optical centre; tune on track
 ROI_NEAR_FRACTION = .25  # evidence must reach lower quarter of calibrated ROI
 
@@ -142,6 +143,15 @@ def classify_roi_sides(left, right, roi_top, roi_bottom):
     right_risk = right is not None and right[1]>=near and right[0]<=.5+ROI_WARN_X
     if left_risk and right_risk:
         return "LOST", dict(diag, reason="AMBIGUOUS_BOTH_SIDES")
+    if left is not None and right is not None and abs(left[1]-right[1])<1e-6 and left[1]>=near:
+        width=right[0]-left[0]
+        if .105<=width<=.80:
+            offset=(.5-(left[0]+right[0])/2)/width
+            diag["offset_ratio"]=float(offset)
+            if offset <= -ROI_CENTER_WARN:
+                return "LEFT", dict(diag, reason="LANE_CENTER_OFFSET")
+            if offset >= ROI_CENTER_WARN:
+                return "RIGHT", dict(diag, reason="LANE_CENTER_OFFSET")
     if left_risk:
         return "LEFT", dict(diag, reason="LEFT_NEAR_CENTRE")
     if right_risk:
@@ -169,7 +179,10 @@ def analyze_roi_frame(image, roi, cfg, body, white):
     def endpoint(fit):
         return (float(np.polyval(fit[1],fit[3])),float(fit[3]))
     if pair is not None:
-        return classify_roi_sides(endpoint(pair[0]),endpoint(pair[1]),top,bottom)
+        left,right,first,last=pair
+        # Compare both fits at the same supported row, never extrapolate.
+        return classify_roi_sides((float(np.polyval(left[1],last)),last),
+                                  (float(np.polyval(right[1],last)),last),top,bottom)
     if bool(lefts) != bool(rights):
         fits = lefts or rights
         first = endpoint(fits[0])
