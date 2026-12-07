@@ -313,6 +313,21 @@ static esp_err_t car_status_handler(httpd_req_t *req) {
     return status_handler(req);
 }
 
+/* Shared lease validation: neither HTTP nor WS can start or re-arm AUTO here. */
+static bool auto_lease_refresh(double session) {
+    bool accepted=false;
+    portENTER_CRITICAL(&state_lock);
+    uint32_t now=(uint32_t)(esp_timer_get_time()/1000ULL);
+    if (s_test_session!=0 && !s_mode_manual &&
+        session==(double)s_test_session &&
+        now-s_test_keep_ms<=500U && now-s_test_start_ms<=15000U) {
+        s_test_keep_ms=now;
+        accepted=true;
+    }
+    portEXIT_CRITICAL(&state_lock);
+    return accepted;
+}
+
 static esp_err_t car_control_handler(httpd_req_t *req) {
     char buf[256] = {0};
     if (req->content_len<=0 || req->content_len>=sizeof(buf))
@@ -334,15 +349,7 @@ static esp_err_t car_control_handler(httpd_req_t *req) {
     cJSON *stop_first = cJSON_GetObjectItem(json, "stop");
     /* STOP wins even if a malformed client includes a keep field. */
     if (j_keep && !(cJSON_IsNumber(stop_first) && stop_first->valueint==1)) {
-        bool accepted = false;
-        portENTER_CRITICAL(&state_lock);
-        if (cJSON_IsNumber(j_keep) && s_test_session != 0 && !s_mode_manual &&
-            j_keep->valuedouble == (double)s_test_session &&
-            (uint32_t)(esp_timer_get_time()/1000ULL - s_test_keep_ms) <= 500U) {
-            s_test_keep_ms = (uint32_t)(esp_timer_get_time()/1000ULL);
-            accepted = true;
-        }
-        portEXIT_CRITICAL(&state_lock);
+        bool accepted = cJSON_IsNumber(j_keep) && auto_lease_refresh(j_keep->valuedouble);
         cJSON_Delete(json);
         httpd_resp_set_type(req,"application/json");
         return httpd_resp_sendstr(req, accepted ? "{\"ok\":true}" : "{\"ok\":false}");
@@ -1044,6 +1051,35 @@ static esp_err_t assist_trim_post_handler(httpd_req_t *req) {
 
 /* Diagnostic echo only: never touches control state, UART or watchdog lease. */
 #if CONFIG_HTTPD_WS_SUPPORT
+/* Only accepts a lease refresh for an existing explicit HTTP START. */
+static esp_err_t auto_ws_keep(httpd_req_t *req) {
+    if (req->method == HTTP_GET) return ESP_OK;
+    httpd_ws_frame_t frame={0};
+    esp_err_t err=httpd_ws_recv_frame(req,&frame,0);
+    if (err!=ESP_OK) return err;
+    if (frame.type!=HTTPD_WS_TYPE_TEXT || !frame.final || frame.len<1U || frame.len>64U)
+        return ESP_ERR_INVALID_ARG;
+    uint8_t buf[65]={0};
+    frame.payload=buf;
+    err=httpd_ws_recv_frame(req,&frame,frame.len);
+    if (err!=ESP_OK) return err;
+    /* Decimal session ID only, exact integer within JS safe range. */
+    uint64_t id=0;
+    bool valid=frame.len<=16U;
+    for(size_t i=0;valid && i<frame.len;++i) {
+        if(buf[i]<'0'||buf[i]>'9') {valid=false;break;}
+        id=id*10U+(uint64_t)(buf[i]-'0');
+    }
+    bool accepted=valid && id>0 && id<=9007199254740991ULL &&
+        auto_lease_refresh((double)id);
+    const char *reply=accepted?"OK":"REJECT";
+    httpd_ws_frame_t ack={0};
+    ack.type=HTTPD_WS_TYPE_TEXT;
+    ack.payload=(uint8_t *)reply;
+    ack.len=strlen(reply);
+    return httpd_ws_send_frame(req,&ack);
+}
+
 static esp_err_t diag_ws_echo(httpd_req_t *req) {
     if (req->method == HTTP_GET) return ESP_OK;
     httpd_ws_frame_t frame = {0};
@@ -1079,7 +1115,7 @@ esp_err_t gateway_http_start(void) {
     if (server) return ESP_OK;
     load_steer_trim();
     httpd_config_t cfg=HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = 22;
+    cfg.max_uri_handlers = 23;
     cfg.stack_size=8192; cfg.max_open_sockets=7; cfg.lru_purge_enable=true;
     cfg.recv_wait_timeout=4; cfg.send_wait_timeout=4;
     esp_err_t err=httpd_start(&server,&cfg);
@@ -1121,6 +1157,10 @@ esp_err_t gateway_http_start(void) {
     esp_err_t diag_err = httpd_register_uri_handler(server, &diag_http);
     if (diag_err != ESP_OK) ESP_LOGW(TAG, "Diagnostic HTTP unavailable: %s", esp_err_to_name(diag_err));
 #if CONFIG_HTTPD_WS_SUPPORT
+    httpd_uri_t auto_ws = {.uri="/api/car/auto_keep_ws", .method=HTTP_GET, .handler=auto_ws_keep, .is_websocket=true};
+    esp_err_t auto_ws_err=httpd_register_uri_handler(server,&auto_ws);
+    if(auto_ws_err!=ESP_OK) ESP_LOGE(TAG,"AUTO WS lease unavailable: %s",esp_err_to_name(auto_ws_err));
+    else ESP_LOGI(TAG,"AUTO WS lease ready");
     httpd_uri_t diag_ws = {.uri="/api/diag/ws", .method=HTTP_GET, .handler=diag_ws_echo, .is_websocket=true};
     diag_err = httpd_register_uri_handler(server, &diag_ws);
     if (diag_err != ESP_OK) ESP_LOGW(TAG, "Diagnostic WS unavailable: %s", esp_err_to_name(diag_err));
