@@ -21,6 +21,9 @@ static volatile uint8_t active;
 static volatile uint32_t rise_cycles, width_cycles;
 static uint32_t start_cycles, last_trigger_ms, cycles_per_us;
 static uint8_t next_sensor;
+/* Preserve wire indices: LEFT=0, RIGHT=1, CENTER=2. */
+static const uint8_t radar_sequence[] = {2U, 0U, 2U, 1U};
+#define RADAR_SEQUENCE_COUNT (sizeof(radar_sequence) / sizeof(radar_sequence[0]))
 static uint8_t radar_enabled;
 static uint8_t failures[RADAR_COUNT], outside_count[RADAR_COUNT];
 static uint32_t sample_ms[RADAR_COUNT];
@@ -157,8 +160,8 @@ void Radar_Process(void)
         __set_PRIMASK(irq_state);
     }
     if (phase != 0U || (uint32_t)(now_ms - last_trigger_ms) < 70U) return;
-    active = next_sensor;
-    next_sensor = (next_sensor + 1U) % RADAR_COUNT;
+    active = radar_sequence[next_sensor];
+    next_sensor = (next_sensor + 1U) % RADAR_SEQUENCE_COUNT;
     last_trigger_ms = now_ms;
     radar_readings[active].attempts++;
     const RadarPin *sensor = &pins[active];
@@ -220,6 +223,7 @@ void Radar_SetEnabled(uint8_t enable)
     HAL_NVIC_DisableIRQ(EXTI15_10_IRQn);
     radar_enabled = enable;
     phase = 0U;
+    next_sensor = 0U;
     for (uint8_t i = 0; i < RADAR_COUNT; i++) {
         HAL_GPIO_WritePin(pins[i].trig_port, pins[i].trig_pin, GPIO_PIN_RESET);
         __HAL_GPIO_EXTI_CLEAR_IT(pins[i].echo_pin);

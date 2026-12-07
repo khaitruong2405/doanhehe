@@ -511,9 +511,9 @@ int main(void)
                 rear_state = next_rear_state;
             }
             snprintf(uart_buf, sizeof(uart_buf), "RADAR:%lu,%lu,%lu\r\n",
-                (unsigned long)radar_readings[0].distance_cm,
-                (unsigned long)radar_readings[1].distance_cm,
-                (unsigned long)radar_readings[2].distance_cm);
+                (unsigned long)Radar_Distance(0U),
+                (unsigned long)Radar_Distance(1U),
+                (unsigned long)Radar_Distance(2U));
 
             UART2_SendString(uart_buf);
         }
