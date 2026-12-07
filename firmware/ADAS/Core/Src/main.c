@@ -469,6 +469,11 @@ int main(void)
         if ((uint32_t)(now - last_radar_time) >= 100U)
         {
             last_radar_time = now;
+            /* TTC shadow only: observe applied forward PWM at telemetry rate. */
+            int16_t sl = motor_left_percent, sr = motor_right_percent;
+            uint16_t sp = 0U;
+            if (sl <= 0 && sr <= 0) sp = (uint16_t)(sl < sr ? -sl : -sr);
+            Radar_TtcShadowUpdate(sp);
             current_distance = get_filtered_distance();
             Update_Traffic_Lights(current_distance);
 

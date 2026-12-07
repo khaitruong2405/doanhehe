@@ -18,6 +18,14 @@ typedef struct {
 } RadarReading;
 /* All sensors face forward: 0 LEFT PB15/PA8; 1 RIGHT PB10/PB11; 2 CENTER PB6/PB7. */
 extern volatile RadarReading radar_readings[RADAR_COUNT];
+/* Shadow diagnostics only; UINT32_MAX = no estimate. */
+typedef struct {
+    uint32_t sample_ms, distance_cm;
+    int32_t closing_mm_s;
+    uint32_t ttc_relative_ms, ttc_stationary_ms;
+} RadarTtcShadow;
+extern volatile RadarTtcShadow radar_ttc_shadow[RADAR_COUNT];
+void Radar_TtcShadowUpdate(uint16_t applied_pwm_percent);
 /* Diagnostic only: a completed long pulse is NOT a confirmed clear road. */
 extern volatile uint32_t radar_diag_complete[RADAR_COUNT];
 extern volatile uint32_t radar_diag_no_fall[RADAR_COUNT];

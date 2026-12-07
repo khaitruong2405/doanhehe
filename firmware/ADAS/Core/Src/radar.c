@@ -13,6 +13,45 @@ static const RadarPin pins[RADAR_COUNT] = {
     {GPIOB, GPIO_PIN_6, GPIOB, GPIO_PIN_7}
 };
 volatile RadarReading radar_readings[RADAR_COUNT];
+volatile RadarTtcShadow radar_ttc_shadow[RADAR_COUNT];
+static uint32_t ttc_prev_ms[RADAR_COUNT], ttc_prev_cm[RADAR_COUNT];
+static uint8_t ttc_prev_valid[RADAR_COUNT];
+static void ttc_reset(uint8_t i)
+{
+    ttc_prev_valid[i] = 0U;
+    radar_ttc_shadow[i] = (RadarTtcShadow){0U, RADAR_INVALID, 0, UINT32_MAX, UINT32_MAX};
+}
+static void ttc_sample(uint8_t i, uint32_t raw, uint32_t now, uint32_t status)
+{
+    if (status != 0U) { ttc_reset(i); return; }
+    RadarTtcShadow s = {now, raw, 0, UINT32_MAX, UINT32_MAX};
+    uint32_t dt = now - ttc_prev_ms[i];
+    if (ttc_prev_valid[i] && dt >= 70U && dt <= 600U) {
+        int32_t delta = (int32_t)ttc_prev_cm[i] - (int32_t)raw;
+        s.closing_mm_s = delta * 10000 / (int32_t)dt;
+        if (delta >= 2 && s.closing_mm_s > 0)
+            s.ttc_relative_ms = raw * 10000U / (uint32_t)s.closing_mm_s;
+    }
+    ttc_prev_valid[i] = 1U;
+    ttc_prev_ms[i] = now;
+    ttc_prev_cm[i] = raw;
+    radar_ttc_shadow[i] = s;
+}
+void Radar_TtcShadowUpdate(uint16_t pwm)
+{
+    static const uint16_t speed[] = {167U, 199U, 223U, 260U, 304U, 343U, 362U};
+    uint32_t v = 0U;
+    if (pwm >= 20U && pwm <= 50U) v = speed[(pwm - 20U + 4U) / 5U];
+    uint32_t now = HAL_GetTick();
+    for (uint8_t i = 0U; i < RADAR_COUNT; ++i) {
+        if (!ttc_prev_valid[i] || now - radar_ttc_shadow[i].sample_ms > 600U) {
+            ttc_reset(i);
+            continue;
+        }
+        radar_ttc_shadow[i].ttc_stationary_ms = v ?
+            radar_ttc_shadow[i].distance_cm * 10000U / v : UINT32_MAX;
+    }
+}
 volatile uint32_t radar_diag_complete[RADAR_COUNT], radar_diag_no_fall[RADAR_COUNT];
 volatile uint32_t radar_diag_high_us[RADAR_COUNT], radar_diag_max_echo_us[RADAR_COUNT];
 static RadarFilter filters[RADAR_COUNT];
@@ -49,6 +88,7 @@ void Radar_Init(void)
     for (uint8_t i = 0; i < RADAR_COUNT; i++) {
         radar_readings[i] = (RadarReading){RADAR_INVALID, RADAR_INVALID, 0, 2, 0, 0, 0};
         filters[i] = (RadarFilter){0};
+        ttc_reset(i);
         failures[i] = outside_count[i] = 0U;
         HAL_GPIO_WritePin(pins[i].trig_port, pins[i].trig_pin, GPIO_PIN_RESET);
         gpio.Pin = pins[i].trig_pin;
@@ -105,6 +145,7 @@ static void publish(uint8_t index, uint32_t status, uint32_t echo_us)
         else if (raw > 400U) { status = 5U; raw = RADAR_NO_TARGET; }
     }
     sample_ms[index] = HAL_GetTick();
+    ttc_sample(index, raw, sample_ms[index], status);
     if (status == 0U) {
         outside_count[index] = 0;
         failures[index] = 0;
@@ -230,6 +271,7 @@ void Radar_SetEnabled(uint8_t enable)
         radar_readings[i].distance_cm = RADAR_INVALID;
         radar_readings[i].status = 2U;
         filters[i] = (RadarFilter){0};
+        ttc_reset(i);
         failures[i] = outside_count[i] = 0U;
     }
     if (enable) {
