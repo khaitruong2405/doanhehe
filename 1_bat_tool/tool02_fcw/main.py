@@ -94,7 +94,7 @@ class FCWWindow(tk.Tk):
         self._last_real = False
 
         self.configure(bg="#212121")
-        self.minsize(620,360)
+        self.minsize(640,360)
         self._view = "vua"
         self._overlay = True
         self._zone = False
@@ -124,19 +124,27 @@ class FCWWindow(tk.Tk):
                 c.create_rectangle(9,12,39,36,outline="white",width=2)
                 c.create_line(24,18,24,30,fill="white",width=2)
                 c.create_line(18,24,30,24,fill="white",width=2)
+            elif icon=="gallery":
+                c.create_line(9,17,9,12,20,12,24,16,39,16,39,36,9,36,9,17,fill="white",width=2,joinstyle="round")
+                c.create_line(14,31,20,25,25,30,30,23,35,31,fill="white",width=2)
             elif icon=="image":
                 c.create_rectangle(9,10,39,38,outline="white",width=2)
                 c.create_oval(15,15,21,21,outline="white",width=2)
                 c.create_line(12,34,23,23,30,31,35,25,fill="white",width=2)
             else:
                 ve_bieu_tuong(c,icon)
-            c.bind("<ButtonRelease-1>",lambda e:fn())
+            c.configure(takefocus=1)
+            for event in ("<ButtonRelease-1>","<Return>","<space>"):
+                c.bind(event,lambda e:fn())
+            c.bind("<Enter>",lambda e:c.configure(bg="#454545") if c.cget("bg")!="#2563eb" else None)
+            c.bind("<Leave>",lambda e:self._refresh_buttons())
             GoiY(c,tip)
             self._buttons[key]=c
         button("real","camera","Camera thực tế",lambda:self._set_mode("real"))
         button("detect","yolo","Bật/tắt khung nhận diện",self._toggle_boxes)
         button("risk","risk","Hiện vùng nguy cơ FCW",self._toggle_zone)
         button("image","image","Thử ảnh mẫu",self._pick_image)
+        button("gallery","gallery","Mở thư mục ảnh mẫu",self._pick_gallery)
         button("video","video","Thêm video test",self._pick_video)
         button("screen_cam","mo_phong","Test Camera quay màn hình",self._open_screen)
         button("save","luu","Lưu ảnh đang hiển thị",self._save_image,"right")
@@ -153,20 +161,22 @@ class FCWWindow(tk.Tk):
         self._filter=tk.StringVar(value="all")
         for key,title in (("all","Tất cả"),("car","Ô tô"),("person","Người"),("sign","Biển báo")):
             tk.Radiobutton(filters,text=title,variable=self._filter,value=key,command=self._redraw,bg="#212121",fg="#ececec",selectcolor="#303030",activebackground="#303030",activeforeground="white").pack(side="left")
-        tools=tk.Frame(foot,bg="#212121")
-        tools.pack(fill="x")
-        self._gallery_label=tk.Label(tools,text="",bg="#212121",fg="white",width=24,anchor="w")
-        self._gallery_label.pack(side="left",padx=3)
+        # Gallery navigation belongs to image mode only; no calibration controls here.
+        self._gallery_bar=tk.Frame(foot,bg="#212121")
+        self._gallery_label=tk.Label(self._gallery_bar,text="",bg="#212121",fg="#ececec",anchor="w")
+        self._gallery_label.pack(side="left",padx=5)
         self._local_buttons={}
-        for key,label,fn in (
-            ("gallery","Thư mục ảnh",self._pick_gallery),
-            ("prev","Ảnh trước",lambda:self._step_image(-1)),
-            ("next","Ảnh sau",lambda:self._step_image(1)),
-            ("calibrate","4 góc màn hình",self._calibrate_screen),
-            ("reset","Reset phối cảnh",self._reset_screen)):
-            b=tk.Button(tools,text=label,command=fn)
-            b.pack(side="left",padx=2)
-            self._local_buttons[key]=b
+        for key,tip,delta in (("prev","Ảnh trước",-1),("next","Ảnh sau",1)):
+            c=tk.Canvas(self._gallery_bar,width=32,height=30,bg="#303030",highlightthickness=0,cursor="hand2",takefocus=1)
+            c.pack(side="right" if key=="next" else "left",padx=2)
+            x=11 if delta<0 else 21
+            c.create_line(32-x,7,x,15,32-x,23,fill="white",width=2,capstyle="round",joinstyle="round",tags="arrow")
+            for event in ("<ButtonRelease-1>","<Return>","<space>"):
+                c.bind(event,lambda e,n=delta:self._step_image(n))
+            GoiY(c,tip)
+            self._local_buttons[key]=c
+        self.bind("<Left>",lambda e:self._step_image(-1))
+        self.bind("<Right>",lambda e:self._step_image(1))
         self._canvas=tk.Canvas(self,bg="#111111",highlightthickness=0)
         self._canvas.pack(fill="both",expand=True,padx=6,pady=4)
         self._image_item=self._canvas.create_image(0,0,anchor="nw")
@@ -190,13 +200,19 @@ class FCWWindow(tk.Tk):
         for k,c in self._buttons.items():
             active=k==self._mode.get() or k==self._view or (k=="detect" and self._overlay) or (k=="risk" and self._zone)
             c.configure(bg="#2563eb" if active else "#303030")
-        mode=self._mode.get()
-        for key in ("prev","next"):
-            self._local_buttons[key].configure(state="normal" if mode=="image" and len(self._gallery)>1 else "disabled")
-        for key in ("calibrate","reset"):
-            self._local_buttons[key].configure(state="normal" if mode=="screen_cam" else "disabled")
-        self._gallery_label.configure(text=(f"{self._gallery_index+1}/{len(self._gallery)} {self._gallery[self._gallery_index].name}" if mode=="image" and self._gallery else
-            ("Phối cảnh: ON" if self._screen_points else "Phối cảnh: OFF") if mode=="screen_cam" else ""))
+        if self._mode.get()=="image" and self._gallery:
+            if not self._gallery_bar.winfo_manager():
+                self._gallery_bar.pack(fill="x")
+            self._gallery_label.configure(text=f"{self._gallery_index+1}/{len(self._gallery)}  {self._gallery[self._gallery_index].name}")
+            for c in self._local_buttons.values():
+                if len(self._gallery)>1:
+                    c.itemconfigure("arrow",fill="white")
+                    c.configure(cursor="hand2")
+                else:
+                    c.itemconfigure("arrow",fill="#777777")
+                    c.configure(cursor="")
+        else:
+            self._gallery_bar.pack_forget()
 
     def _set_view(self,key):
         self._view=key
@@ -236,7 +252,7 @@ class FCWWindow(tk.Tk):
         self._show_gallery_image()
 
     def _step_image(self, delta):
-        if self._mode.get()!="image" or not self._gallery:return
+        if self._mode.get()!="image" or len(self._gallery)<2:return
         self._gallery_index=(self._gallery_index+delta)%len(self._gallery)
         self._show_gallery_image()
 
@@ -263,9 +279,10 @@ class FCWWindow(tk.Tk):
         if self._mode.get()!="screen_cam":return
         try:self._screen_config.unlink(missing_ok=True)
         except OSError as exc:
-            messagebox.showerror("Reset",str(exc));return
+            messagebox.showerror("Reset",str(exc));return False
         self._screen_points=None
         self._invalidate_screen()
+        return True
 
     def _open_screen(self):
         self._set_mode("screen_cam")

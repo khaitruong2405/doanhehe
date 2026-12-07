@@ -20,7 +20,7 @@ class ScreenDialog:
         self.msg=tk.StringVar(self.win,value="Chọn Tự nhận màn hình hoặc Chỉnh 4 điểm.")
         bar=tk.Frame(self.win,bg="#303030");bar.pack(fill="x",padx=4,pady=4)
         for label,cmd in (("Tự nhận màn hình",self.auto),("Chỉnh 4 điểm",self.manual),
-                          ("Lưu cấu hình",self.save),("Đóng",self.close)):
+                          ("Lưu cấu hình",self.save),("Reset phối cảnh",self.reset),("Đóng",self.close)):
             tk.Button(bar,text=label,command=cmd,bg="#424242",fg="white",activebackground="#2563eb",
                       activeforeground="white",relief="flat",padx=8,pady=5).pack(side="left",padx=3)
         tk.OptionMenu(bar,self.aspect,"16:9","4:3").pack(side="right",padx=5)
@@ -140,6 +140,15 @@ class ScreenDialog:
             self.points=[list(p) for p in points]
             self.msg.set("Đã lưu cấu hình FCW riêng. Chọn YOLO để xem nhận diện.")
         except (OSError,ValueError) as exc:self.msg.set(str(exc))
+
+    def reset(self):
+        if not self.app._reset_screen():return
+        self.points=[]
+        self.drag=None
+        self.click_mode=False
+        self.view.set("Camera")
+        self.msg.set("Đã xóa phối cảnh FCW. Chọn Tự nhận màn hình hoặc Chỉnh 4 điểm.")
+        self.render()
 
     def close(self):
         if self.closed:return
