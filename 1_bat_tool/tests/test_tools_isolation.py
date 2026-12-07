@@ -83,3 +83,15 @@ class TestFCWFusion(unittest.TestCase):
         from tool02_fcw.risk import fuse
         self.assertEqual(fuse("SAFE",100)[0],"SAFE")
         self.assertEqual(fuse("SAFE",radar_clear=True)[0],"SAFE")
+
+
+class TestLKAUiGeometry(unittest.TestCase):
+    def test_tool1_image_geometry_reused(self):
+        from tool03_lka.main import tinh_khung_anh
+        self.assertEqual(tinh_khung_anh(800, 600, 320, 240, 'vua'), (0, 0, 800, 600))
+        self.assertEqual(tinh_khung_anh(800, 600, 320, 240, 'goc'), (240, 180, 320, 240))
+
+    def test_lka_baseline_unchanged(self):
+        self.assertEqual(LKA_DEFAULTS['avg_frames'], 10)
+        self.assertEqual(LKA_DEFAULTS['white_thr'], 160)
+        self.assertEqual(LKA_DEFAULTS['top_w'], 55)

@@ -13,7 +13,8 @@ if str(Path(__file__).resolve().parents[2]) not in sys.path:
 import cv2
 import numpy as np
 from PIL import Image, ImageTk
-from tkinter import messagebox
+from tkinter import messagebox, filedialog
+from hieu_chinh_va_day_lai.giao_dien import ve_bieu_tuong, GoiY, NEN, KHUNG, CHU, PHU, FONT, XANH, NUT, tinh_khung_anh
 from hieu_chinh_va_day_lai.hinh_anh.giao_dien_metric import BangHieuChinh
 from hieu_chinh_va_day_lai.hinh_anh.bev_theo_cm import doc, _ban_do_chieu
 
@@ -104,9 +105,14 @@ def process_lka_lane(frame_bgr, cfg, history):
 class LKAWindow(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Tool 3 – LKA")
-        self.geometry("1280x620")
-        self.configure(bg="#181a1f")
+        self.title("Tool 3 - LKA")
+        self.geometry('800x640')
+        self.minsize(560, 420)
+        self.configure(bg=NEN)
+        self._view = 'camera'
+        self._fit_mode = 'vua'
+        self._shown = None
+        self._settings_open = False
         self.cfg_path = Path(__file__).resolve().parents[2] / "data_chay" / "murtaza_cfg.json"
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -135,62 +141,86 @@ class LKAWindow(tk.Tk):
         self._cfg_snap = dict(init_cfg)
         self._cyd_host = str(init_cfg.get("cyd_host", DEFAULTS["cyd_host"])).strip()
 
-        ctrl = tk.Frame(self, bg="#24272d", pady=4)
-        ctrl.pack(fill="x")
-        self.vars = {
-            "top_w": tk.IntVar(value=init_cfg["top_w"]),
-            "top_y": tk.IntVar(value=init_cfg["top_y"]),
-            "bot_w": tk.IntVar(value=init_cfg["bot_w"]),
-            "bot_y": tk.IntVar(value=init_cfg["bot_y"]),
-            "white_thr": tk.IntVar(value=init_cfg["white_thr"]),
-            "avg_frames": tk.IntVar(value=init_cfg["avg_frames"]),
-        }
-        for key, lbl, lo, hi, res in [
-            ("top_w", "TopW%", 20, 95, 1), ("top_y", "TopY%", 20, 85, 1),
-            ("bot_w", "BotW%", 40, 100, 1), ("bot_y", "BotY%", 70, 100, 1),
-            ("white_thr", "White", 80, 240, 1), ("avg_frames", "Avg N", 1, 20, 1),
-        ]:
-            tk.Label(ctrl, text=lbl, bg="#24272d", fg="white").pack(side="left", padx=2)
-            tk.Scale(ctrl, from_=lo, to=hi, resolution=res, orient="horizontal",
-                     variable=self.vars[key], bg="#24272d", fg="white", length=70).pack(side="left")
+        # Tool 1 visual vocabulary, without importing its LDW runtime.
+        bar = tk.Frame(self, bg=NUT)
+        bar.pack(side='top', fill='x')
+        self._view_buttons = {}
+        def icon(key, glyph, tip, callback, side='left'):
+            button = tk.Canvas(bar, width=48, height=48, bg=NUT,
+                               bd=0, highlightthickness=0, cursor='hand2', takefocus=1)
+            button.pack(side=side, padx=2, pady=3)
+            ve_bieu_tuong(button, glyph)
+            for event in ('<ButtonRelease-1>', '<Return>', '<space>'):
+                button.bind(event, lambda _, fn=callback: fn())
+            GoiY(button, tip)
+            self._view_buttons[key] = button
+            return button
 
+        icon('camera', 'camera', 'Ảnh đầu vào / ROI', lambda: self._select_view('camera'))
+        process = icon('process', 'roi', 'Xử lý ảnh', lambda: self._open_menu('process'))
+        lane = icon('lane', 'loc', 'Histogram Curve', lambda: self._select_view('curve'))
+        icon('metric', 'bev', 'BEV centimet (quan sát)', self._open_metric_preview)
+        icon('save', 'luu', 'Lưu ảnh đang hiển thị', self._save_image, 'right')
+        for key, tip in [('goc', 'Kích thước gốc 1:1'), ('day', 'Lấp đầy khung'), ('vua', 'Vừa khung')]:
+            icon(key, key, tip, lambda k=key: self._set_fit(k), 'right')
+        self._process_menu = tk.Menu(process, tearoff=False)
+        self._process_menu.add_command(label='Camera + ROI', command=lambda: self._select_view('camera'))
+        self._process_menu.add_command(label='BEV White Mask', command=lambda: self._select_view('mask'))
+        self._process_menu.add_command(label='Histogram Curve', command=lambda: self._select_view('curve'))
+        self._process_menu.add_separator()
+        self._process_menu.add_command(label='Điều chỉnh ROI / ngưỡng', command=self._toggle_settings)
+        self._process_menu.add_command(label='Hiệu chỉnh BEV centimet', command=self._open_metric_calibration)
+
+        footer = tk.Frame(self, bg=NEN)
+        footer.pack(side='bottom', fill='x', padx=8, pady=(5, 6))
+        self.lbl_status = tk.Label(footer, text='Chờ camera trực tiếp...', bg=NEN, fg=CHU,
+                                   font=(FONT, 9), anchor='w', justify='left')
+        self.lbl_status.pack(fill='x')
+        self.lbl_assist = tk.Label(footer, text='Assist OFF | PWM Applied: UNKNOWN',
+                                   bg=NEN, fg='#fbbf24', font=(FONT, 9), anchor='w', justify='left')
+        self.lbl_assist.pack(fill='x')
+        for label in (self.lbl_status, self.lbl_assist):
+            label.bind('<Configure>', lambda e: e.widget.configure(wraplength=max(100, e.width-4)))
+        control = tk.Frame(footer, bg=NEN)
+        control.pack(fill='x')
         self.assist_var = tk.BooleanVar(value=False)
-        tk.Checkbutton(ctrl, text="LKA Assist", variable=self.assist_var,
-                       command=self._toggle_assist,
-                       bg="#24272d", fg="#fbbf24", selectcolor="#14161a").pack(side="left", padx=4)
-        tk.Button(ctrl, text="Mặc định", command=self.reset_cfg, bg="#475569", fg="white").pack(side="left", padx=4)
-        tk.Button(ctrl, text="Lưu", command=self.save_cfg, bg="#2563eb", fg="white").pack(side="left", padx=4)
-        tk.Button(ctrl, text='Hiệu chỉnh BEV cm', command=self._open_metric_calibration).pack(side='left', padx=4)
-        tk.Button(ctrl, text='BEV cm', command=self._open_metric_preview).pack(side='left', padx=4)
-        self.lbl_status = tk.Label(ctrl, text="Chờ camera trực tiếp...", bg="#24272d", fg="#8be3aa")
-        self.lbl_status.pack(side="right", padx=8)
-
-        grid = tk.Frame(self, bg="#14161a")
-        grid.pack(fill="both", expand=True, padx=6, pady=6)
-        grid.rowconfigure(0, weight=1)
-        for c in range(3):
-            grid.columnconfigure(c, weight=1)
-
-        self.panels = []
-        for c, title in enumerate(["1. Camera + Warp ROI", "2. BEV White Mask", "3. Histogram Curve"]):
-            cell = tk.Frame(grid, bg="#1e2128", bd=1, relief="solid")
-            cell.grid(row=0, column=c, sticky="nsew", padx=4, pady=4)
-            cell.rowconfigure(1, weight=1)
-            cell.columnconfigure(0, weight=1)
-            tk.Label(cell, text=title, bg="#24272d", fg="white", anchor="w", padx=6, pady=2).grid(row=0, column=0, sticky="ew")
-            lbl = tk.Label(cell, bg="#14161a")
-            lbl.grid(row=1, column=0, sticky="nsew")
-            self.panels.append(lbl)
-
-        footer = tk.Frame(self, bg="#24272d")
-        footer.pack(fill="x", padx=6, pady=(0, 6))
-        tk.Label(footer, text="CYD IP:", bg="#24272d", fg="white").pack(side="left", padx=4)
+        tk.Checkbutton(control, text='LKA Assist', variable=self.assist_var,
+                       command=self._toggle_assist, bg=NEN, fg=CHU,
+                       activebackground=NEN, activeforeground=CHU, selectcolor=KHUNG).pack(side='left')
+        tk.Label(control, text='CYD IP:', bg=NEN, fg=PHU, font=(FONT, 9)).pack(side='left', padx=(10, 4))
         self.host_var = tk.StringVar(value=self._cyd_host)
-        self.host_entry = tk.Entry(footer, textvariable=self.host_var, width=17)
-        self.host_entry.pack(side="left")
-        self.lbl_assist = tk.Label(footer, text="Assist OFF | PWM Applied: UNKNOWN",
-                                   bg="#24272d", fg="#fbbf24", anchor="w")
-        self.lbl_assist.pack(side="left", fill="x", expand=True, padx=8)
+        self.host_entry = tk.Entry(control, textvariable=self.host_var, width=17)
+        self.host_entry.pack(side='left')
+
+        self._settings = tk.Frame(self, bg=NUT, padx=8, pady=4)
+        self.vars = {key: tk.IntVar(value=init_cfg[key]) for key in
+                     ('top_w', 'top_y', 'bot_w', 'bot_y', 'white_thr', 'avg_frames')}
+        for i, (key, label, lo, hi) in enumerate([
+            ('top_w', 'Top Width %', 20, 95), ('top_y', 'Top Y %', 20, 85),
+            ('bot_w', 'Bottom Width %', 40, 100), ('bot_y', 'Bottom Y %', 70, 100),
+            ('white_thr', 'Ngưỡng trắng', 80, 240), ('avg_frames', 'Average Frames', 1, 20),
+        ]):
+            cell = tk.Frame(self._settings, bg=NUT)
+            cell.grid(row=i//3, column=i%3, sticky='ew', padx=4)
+            self._settings.columnconfigure(i%3, weight=1)
+            tk.Label(cell, text=label, bg=NUT, fg=CHU, font=(FONT, 9)).pack(anchor='w')
+            tk.Scale(cell, from_=lo, to=hi, orient='horizontal', variable=self.vars[key],
+                     bg=NUT, fg=CHU, highlightthickness=0, length=120).pack(fill='x')
+        tk.Button(self._settings, text='Mặc định', command=self.reset_cfg,
+                  bg='#424242', fg=CHU, relief='flat').grid(row=2, column=0, sticky='ew', padx=4)
+        tk.Button(self._settings, text='Lưu cấu hình', command=self.save_cfg,
+                  bg=XANH, fg=CHU, relief='flat').grid(row=2, column=1, sticky='ew', padx=4)
+        tk.Button(self._settings, text='Đóng', command=self._toggle_settings,
+                  bg='#424242', fg=CHU, relief='flat').grid(row=2, column=2, sticky='ew', padx=4)
+
+        self._canvas = tk.Canvas(self, bg=KHUNG, highlightthickness=0)
+        self._canvas.pack(fill='both', expand=True, padx=6, pady=(4, 0))
+        self._image_item = self._canvas.create_image(0, 0, anchor='nw')
+        self._message_item = self._canvas.create_text(0, 0, text='Đang tìm camera...', fill=PHU, font=(FONT, 11))
+        self._canvas.bind('<Configure>', lambda _: self._render_view())
+        self._photo = None
+        self._select_view('camera')
+        self._set_fit('vua')
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         threading.Thread(target=thu_nhan_hinh_anh, args=(self._stop, self._frames, self._msgs), daemon=True).start()
@@ -198,6 +228,67 @@ class LKAWindow(tk.Tk):
         self._assist_thread = threading.Thread(target=self._assist_worker, daemon=True)
         self._assist_thread.start()
         self.after(30, self._ui_tick)
+
+    def _open_menu(self, key):
+        button = self._view_buttons[key]
+        try:
+            self._process_menu.tk_popup(button.winfo_rootx(), button.winfo_rooty()+button.winfo_height())
+        finally:
+            self._process_menu.grab_release()
+
+    def _select_view(self, view):
+        self._view = view
+        selected = {'camera': 'camera', 'mask': 'process', 'curve': 'lane'}[view]
+        for key in ('camera', 'process', 'lane'):
+            self._view_buttons[key].configure(bg=XANH if key == selected else NUT)
+        self._render_view()
+
+    def _set_fit(self, mode):
+        self._fit_mode = mode
+        for key in ('vua', 'day', 'goc'):
+            self._view_buttons[key].configure(bg=XANH if key == mode else NUT)
+        self._render_view()
+
+    def _toggle_settings(self):
+        self._settings_open = not self._settings_open
+        if self._settings_open:
+            self._settings.pack(fill='x', before=self._canvas)
+        else:
+            self._settings.pack_forget()
+
+    def _render_view(self):
+        with self._lock:
+            latest = self._latest
+        w, h = self._canvas.winfo_width(), self._canvas.winfo_height()
+        if latest is None or not 0 <= time.monotonic()-latest[6] <= .30:
+            self._shown = None
+            self._canvas.itemconfigure(self._image_item, image='')
+            self._canvas.coords(self._message_item, w//2, h//2)
+            self._canvas.itemconfigure(self._message_item, text='Chờ ảnh camera mới...')
+            return
+        if w < 2 or h < 2:
+            return
+        frame = latest[{'camera': 2, 'mask': 3, 'curve': 4}[self._view]]
+        self._shown = frame
+        ih, iw = frame.shape[:2]
+        x, y, nw, nh = tinh_khung_anh(w, h, iw, ih, self._fit_mode)
+        rgb = cv2.cvtColor(cv2.resize(frame, (nw, nh)), cv2.COLOR_BGR2RGB)
+        self._photo = ImageTk.PhotoImage(Image.fromarray(rgb), master=self._canvas)
+        self._canvas.coords(self._image_item, x, y)
+        self._canvas.itemconfigure(self._image_item, image=self._photo)
+        self._canvas.itemconfigure(self._message_item, text='')
+
+    def _save_image(self):
+        if self._shown is None:
+            return
+        frame = self._shown.copy()
+        path = filedialog.asksaveasfilename(parent=self, defaultextension='.png',
+                                            filetypes=[('PNG', '*.png'), ('JPEG', '*.jpg')])
+        if path:
+            try:
+                Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)).save(path)
+            except (OSError, ValueError) as exc:
+                messagebox.showerror('Lưu ảnh', str(exc), parent=self)
 
     def _metric_snapshot(self):
         # Calibration and preview are observation only; disarm local assist first.
@@ -422,12 +513,7 @@ class LKAWindow(tk.Tk):
                 curve_text = "NO_LANE" if not info["valid"] else "STALE FRAME"
             self.lbl_status.configure(text=f"ID={fid} | FPS={fps:.1f} | {info['ms']:.1f}ms | "
                                            f"{curve_text} | Age={age*1000:.0f}ms")
-            for lbl, im in zip(self.panels, (o, m, r)):
-                pw, ph = lbl.winfo_width(), lbl.winfo_height()
-                if pw > 20 and ph > 20:
-                    photo = _fit_photo(im, pw, ph)
-                    lbl.configure(image=photo)
-                    lbl.image = photo
+        self._render_view()
         self.after(30, self._ui_tick)
 
 
