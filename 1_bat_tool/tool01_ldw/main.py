@@ -263,8 +263,8 @@ class LDWWindow(tk.Tk):
 
 
 def main():
-    app = LDWWindow()
-    app.mainloop()
+    from hieu_chinh_va_day_lai.giao_dien_roi_dong import main as original_ui
+    original_ui()
 
 
 if __name__ == "__main__":

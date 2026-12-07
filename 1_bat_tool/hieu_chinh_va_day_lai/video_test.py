@@ -8,8 +8,6 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageTk
 
-from .yolo.yolo_panel import label_info
-from .yolo.yolo_worker import YoloWorker
 
 
 def select_road_lines(segments, width, height):
@@ -1170,6 +1168,7 @@ class VideoTest(tk.Frame):
                 self.process_lane()
             else:
                 if self.worker is None:
+                    from .yolo.yolo_worker import YoloWorker
                     self.worker = YoloWorker(Path(__file__).resolve().parent / 'yolo' / 'Model' / 'autonomous_vehicle.pt')
                 self.worker.submit(cv2.cvtColor(self.frame, cv2.COLOR_BGR2RGB), source=self.version)
                 self.pending = True
@@ -1260,6 +1259,7 @@ class VideoTest(tk.Frame):
             group = {'Ô tô': 'car', 'Người': 'person', 'Biển báo': 'sign'}.get(self.group.get())
             sx, sy = image.width / frame.shape[1], image.height / frame.shape[0]
             for detection in self.result:
+                from .yolo.yolo_panel import label_info
                 kind, label, color = label_info(detection['label'])
                 if group is not None and kind != group:
                     continue

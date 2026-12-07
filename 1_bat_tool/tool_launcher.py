@@ -11,6 +11,8 @@ def main():
     if len(sys.argv) != 2 or sys.argv[1] not in MODULES:
         raise SystemExit("Choose LDW, FCW or LKA")
     kind=sys.argv[1]
+    shared = Path(__file__).resolve().parents[1] / 'mang_chung'
+    if str(shared) not in sys.path: sys.path.insert(0, str(shared))
     root=Path(__file__).resolve().parents[1]
     run=root/"data_chay"
     run.mkdir(exist_ok=True)

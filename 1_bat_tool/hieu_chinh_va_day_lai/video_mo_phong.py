@@ -7,7 +7,6 @@ import numpy as np
 from PIL import Image
 
 from .hieu_chinh.hieu_chinh_phoi_canh import tao_anh_bev
-from .hinh_anh.dieu_khien_lka_v6 import LKA
 from .hinh_anh.giam_sat_bien_sa_hinh import giam_sat
 from .hinh_anh.lan_cong_v6 import BoundaryTracker, analyze
 from .hinh_anh.lan_metric_v4 import mask_than
@@ -50,7 +49,6 @@ class VideoMoPhong(VideoTest):
         self.seek_state = None
         self.metric_last = None
         self.metric_tracker = BoundaryTracker()
-        self.lka = LKA()
 
     def add_controls(self, before):
         bar = tk.Frame(self.app._root, bg='#202b3a', padx=8, pady=6)
@@ -261,8 +259,6 @@ class VideoMoPhong(VideoTest):
             messages = {'RISK': 'Có vùng sáng rộng', 'DARK_CANDIDATE': 'Có ứng viên vùng nền tối',
                         'UNKNOWN': 'Chưa đủ dữ liệu mặt đường'}
             return image, messages.get(info['trang_thai'], 'Chưa xác định')
-        if view == 'lka':
-            return self.metric_preview(values)
         if 'lanes' not in values:
             overlay, edges, white, info = phan_tich(work, roi, self.white.get())
             values['lanes'] = (overlay, cv2.bitwise_and(edges, values['body']),
@@ -277,23 +273,3 @@ class VideoMoPhong(VideoTest):
             return (edges if view == 'canny' else white), 'Video sa hình'
         return tim_roi_dong(work, roi, edges, white, self.white.get())[0], 'Ứng viên biên'
 
-    def metric_preview(self, values):
-        if values['dashcam']:
-            raise ValueError('PWM ảo cần clip từ camera đã hiệu chỉnh. Chọn Video sa hình.')
-        cfg = self.source._metric_cfg
-        if cfg is None or values['body_cfg'] is None:
-            raise ValueError('Cần cấu hình BEV centimet và mask thân xe của camera đã quay clip.')
-        frame = values['frame']
-        if list(frame.shape[1::-1]) != list(cfg['size']):
-            raise ValueError('Kích thước video không khớp cấu hình BEV centimet.')
-        if 'metric' not in values:
-            if self.metric_last != (self.capture, self.frame_number - 1):
-                self.metric_tracker.reset()
-                self.lka.reset()
-            stamp = self.frame_number / self.fps
-            image, lane = analyze(frame, values['roi'], cfg, values['body_cfg'], 0,
-                                  self.white.get(), tracker=self.metric_tracker, stamp=stamp)
-            pwm = self.lka.update(lane, stamp)
-            values['metric'] = image, f'PWM ảo trái/phải {pwm["left"]}/{pwm["right"]} · {pwm["reason"]}'
-            self.metric_last = (self.capture, self.frame_number)
-        return values['metric']

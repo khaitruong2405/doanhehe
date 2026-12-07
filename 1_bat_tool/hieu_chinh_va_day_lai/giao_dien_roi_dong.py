@@ -17,16 +17,11 @@ from .hinh_anh.giao_dien_metric import BangHieuChinh
 from .hinh_anh.do_chuyen_dong import DoChuyenDong
 from .hinh_anh.ghi_du_lieu import GhiDuLieu
 from .hinh_anh.ban_do_cuc_bo import BanDoCucBo
-from .hinh_anh.lan_metric_v4 import analyze as phan_tich_lka, mask_than, MocVach
+from .hinh_anh.lan_metric_v4 import mask_than, MocVach
 from .hinh_anh.giao_dien_mask_than import BangMaskThan
-from .hinh_anh.dieu_khien_lka_v5 import LKA as LKA5
-from .hinh_anh.dieu_khien_lka_v6 import LKA, THONG_SO
-from .hinh_anh.lan_cong_v6 import analyze as phan_tich_lka6, BoundaryTracker
+from .hinh_anh.lan_cong_v6 import BoundaryTracker
 from .hinh_anh.nhan_dien_lan_cong import detect_curved_lane
-from .hinh_anh.buoc_chuyen_dong_v6 import BuocCucBo
 from .giao_dien import ve_bieu_tuong
-from .yolo.yolo_panel import YoloPanel
-from .video_test import VideoTest
 from .hinh_anh.ldw_live import LiveLDW
 # TOOL1_NAM_NHOM
 from .thanh_cong_cu import Toolbar
@@ -36,6 +31,7 @@ class GiaoDienTichHop(GiaoDienMoi):
     def tao_thanh_cong_cu(self):
         # TACH_YOLO: YOLO has a separate launcher.
         self.ten_trang.pop('yolo', None)
+        self.ten_trang.pop('day_lai', None)
         super().tao_thanh_cong_cu()
 
     def __init__(self, root):
@@ -70,7 +66,6 @@ class GiaoDienTichHop(GiaoDienMoi):
         self._lka_result=None
         self._yolo_panel = None
         self._video_test = None
-        self._lka_control=LKA();self._lka5_control=LKA5();self._local_motion=BuocCucBo()
         try:self._metric_cfg=doc(self._metric_path)
         except (OSError,ValueError,KeyError,TypeError):self._metric_cfg=None
         super().__init__(root)
@@ -84,7 +79,7 @@ class GiaoDienTichHop(GiaoDienMoi):
         for k,label in [("bev","BEV gốc")]:
             c=tk.Canvas(self._metric_panel,width=38,height=38,bg=NEN,highlightthickness=0,bd=0,cursor="hand2");c.pack(pady=2);c.bind("<Button-1>",lambda e,k=k:self._metric_select(k));GoiY(c,label);self._metric_buttons[k]=c
         self._cv_buttons = {}
-        for mode, label in [('roi_dong','ROI động — theo biên cong'),('nhan_dien','Nhận diện làn'),('lan_cong','Nhận diện làn cong'),('canny','Canny — phát hiện cạnh'),('mask','Lọc vạch trắng'),('bien','Giám sát biên sa hình'),('lka','LKA V6 — đường cong 2D, PWM ảo'),('nguong','Điều chỉnh ngưỡng')]:
+        for mode, label in [('roi_dong','ROI động — theo biên cong'),('nhan_dien','Nhận diện làn'),('lan_cong','Nhận diện làn cong'),('canny','Canny — phát hiện cạnh'),('mask','Lọc vạch trắng'),('bien','Giám sát biên sa hình'),('nguong','Điều chỉnh ngưỡng')]:
             c = tk.Canvas(self._metric_panel, width=38, height=38, bg=NEN, highlightthickness=0, bd=0, cursor='hand2')
             c.pack(pady=2)
             c.bind('<Button-1>', lambda e,m=mode:self._cv_select(m))
@@ -113,6 +108,11 @@ class GiaoDienTichHop(GiaoDienMoi):
         root.after(33,self._cv_tick)
         self._simulation = None
         self._toolbar = Toolbar(self)
+        self._root.title('Tool 1 - LDW')
+        for widget in self._title.winfo_children():
+            if isinstance(widget, tk.Label) and widget.cget('text') == 'ADAS': widget.configure(text='Tool 1 - LDW')
+        self._ldw_info = tk.Label(self.thong_so.master, text='LDW: LOST', bg=NEN, fg=TRANG, anchor='w')
+        self._ldw_info.pack(fill='x')
 
     def _open_body(self):
         if self._recorder is not None and not self._recorder.closed.is_set():return
@@ -127,7 +127,7 @@ class GiaoDienTichHop(GiaoDienMoi):
             self._cv_key = None
         if k=="reset_odo":
             if not self._vo_enabled:self._metric_select("odo");return
-            self._vo.reset();self._map_observed.reset();self._moc_vach.reset();self._lka_control.reset();self._lka5_control.reset();self._local_motion.reset();self._cv_key=None;self.ve_anh();return
+            self._vo.reset();self._map_observed.reset();self._moc_vach.reset();self._cv_key=None;self.ve_anh();return
         self._vo.reset();self._map_observed.reset();self._vo_enabled=(k=="odo")
         if k=="cal":
             raw=getattr(self,"anh_goc",None)
@@ -159,13 +159,14 @@ class GiaoDienTichHop(GiaoDienMoi):
         self._cv_white.set(140); self._cv_dark.set(75); self._cv_threshold()
 
     def _cv_threshold(self,*_):
-        self._lka_control.reset();self._lka5_control.reset();self._local_motion.reset();self._cv_key=None
+        self._cv_key=None
         if self._cv_ready and self._cv_active(): self.ve_anh()
 
     def _cv_select(self,mode):
+        if mode in ('lka','lka5','live_v3_lka'):return
         if mode=='nguong': self._cv_tune=not self._cv_tune
         else:
-            if mode!=self._cv_mode:self._lka_control.reset();self._lka5_control.reset();self._local_motion.reset();self._vo.reset()
+            if mode!=self._cv_mode:self._vo.reset()
             self._cv_mode=mode; self._cv_tune=False
             if self.trang == 'bev':
                 self._bev_filtered = True
@@ -250,19 +251,8 @@ class GiaoDienTichHop(GiaoDienMoi):
     def chon_trang(self,ma):
         if self._cv_ready and ma!=getattr(self,'trang',None):
             if self.trang=='day_lai':self._stop_record()
-            self._cv_tune=False;self._roi_dong=False;self._metric_close();self._metric_memory.reset();self._vo.reset();self._map_observed.reset();self._moc_vach.reset();self._lka_control.reset();self._lka5_control.reset();self._local_motion.reset();self._cv_key=None
-        if ma == 'yolo':
-            # Camera remains owned by Tool 1, including while browsing still images.
-            result = super().chon_trang(ma)
-            if self._yolo_panel is None:
-                self._yolo_panel = YoloPanel(self._root, self.man_hinh,
-                                             self._yolo_camera_frame)
-            self._yolo_panel.set_video_action(self._open_test_video)
-            self._yolo_panel.show()
-            self._sync_test_video()
-            return result
-        if self._yolo_panel is not None:
-            self._yolo_panel.hide()
+            self._cv_tune=False;self._roi_dong=False;self._metric_close();self._metric_memory.reset();self._vo.reset();self._map_observed.reset();self._moc_vach.reset();self._cv_key=None
+        if ma in ('yolo','day_lai'):return
         previous = self.trang
         result=super().chon_trang(ma)
         if self.trang == 'bev':
@@ -279,18 +269,23 @@ class GiaoDienTichHop(GiaoDienMoi):
         if not self._cv_ready:return
         # Keep a strong reference: each delivered Pillow image is a new object in Tool 01.
         raw=getattr(self,'anh_goc',None)
-        self._live_ldw.submit(raw,float(self.thoi_diem_anh or 0.),self.cyd_ip,
+        testing = getattr(self, '_video_window', None) is not None or getattr(self, '_simulation', None) is not None
+        self._live_ldw.submit(None if testing else raw,float(self.thoi_diem_anh or 0.),self.cyd_ip,
                               self.cac_vung,self._metric_cfg,self._body_cfg,self._cv_white.get())
         if raw is not self._cv_source:
             self._cv_source=raw;self._cv_stamp=float(self.thoi_diem_anh or 0.);self._cv_key=None
             if self._cv_active():self.ve_anh()
         elif self._cv_active() and (raw is None or time.monotonic()-self._cv_stamp>(.15 if self._lka_result is not None else .5)):
             self._cv_clear('Chờ ảnh mới — không xác định được làn / biên')
+        result = self._live_ldw.result
+        state = result[1] if result else 'LOST'
+        if hasattr(self, '_ldw_info'):
+            self._ldw_info.configure(text=f'LDW: {state} | CYD: {self.cyd_ip or "--"} | {self._live_ldw.error or ""}')
         self._root.after(33,self._cv_tick)
 
     def _cv_clear(self,reason):
         self._cv_display=None; self._cv_result=None; self._cv_key=None; self._lka_result=None
-        self._lka_control.reset();self._lka5_control.reset();self._local_motion.reset()
+        pass
         self._metric_memory.reset()
         if self._vo_enabled or self.trang=="day_lai":self._map_observed.reset();self._vo.invalidate("Mất ảnh mới; đặt lại mốc đo")
         self.anh_da_xu_ly=None
@@ -319,7 +314,7 @@ class GiaoDienTichHop(GiaoDienMoi):
             vo=metric and (self._vo_enabled or teach)
             mode='teach' if teach else 'odo' if vo else 'metric' if metric else 'roi_dong' if self.trang=='roi' else self._cv_mode
             dynamic=mode in ('roi_dong','metric','teach')
-            lka_mode=mode in ('lka','lka5')
+            lka_mode=False
             use_v6=mode!='lka5'
             track_pose=vo
             if lka_mode and self._metric_cfg is None:
@@ -327,7 +322,7 @@ class GiaoDienTichHop(GiaoDienMoi):
             key=(id(raw),repr(roi),self._cv_white.get(),self._cv_dark.get(),dynamic,metric,repr(self._metric_cfg) if metric or lka_mode else None,vo,mode,repr(self._body_cfg))
             config_key=(repr(roi),repr(self._metric_cfg),repr(self._body_cfg),self._cv_white.get(),mode)
             if config_key!=self._v6_config_key:
-                self._lka_control.reset();self._lka5_control.reset();self._local_motion.reset();self._vo.reset();self._boundary_tracker.reset();self._v6_config_key=config_key
+                self._vo.reset();self._boundary_tracker.reset();self._v6_config_key=config_key
             if self._cv_key!=key:
                 start=time.perf_counter();frame=cv2.cvtColor(np.asarray(raw.convert('RGB')),cv2.COLOR_RGB2BGR)
                 body=mask_than((frame.shape[1],frame.shape[0]),self._body_cfg)
@@ -339,20 +334,6 @@ class GiaoDienTichHop(GiaoDienMoi):
                 if track_pose:
                     self._vo_result=self._vo.update(work,lanes[2],region,self._metric_cfg,self._cv_stamp)
                     self._vo_view=self._vo.draw(frame) if self._vo.stamp==self._cv_stamp else frame.copy()
-                if (lka_mode or teach) and self._metric_cfg is not None:
-                    detect=phan_tich_lka6 if use_v6 else phan_tich_lka
-                    self._lka_result=detect(frame,roi,self._metric_cfg,self._body_cfg,time.monotonic()-self._cv_stamp,self._cv_white.get(),**({'tracker':self._boundary_tracker,'stamp':self._cv_stamp} if use_v6 else {}))
-                    a=self._lka_result[1];a['virtual_pwm_v4']=a['virtual_pwm']
-                    age=time.monotonic()-self._cv_stamp
-                    step=self._local_motion.for_lane(a,self._lka_control,work,lanes[2],region,self._metric_cfg,self._cv_stamp) if use_v6 else None
-                    a['local_step']=step
-                    age=time.monotonic()-self._cv_stamp
-                    a['virtual_pwm']=self._lka_control.update(a,self._cv_stamp,age,step=step) if use_v6 else self._lka5_control.update(a,self._cv_stamp,age)
-                    if a['virtual_pwm']['reason']=='VIRTUAL_MEMORY':
-                        from .hinh_anh.bev_theo_cm import pixel
-                        q=a['virtual_pwm']['control_path_cm']
-                        cv2.polylines(self._lka_result[0],[np.array([pixel(p) for p in q],np.int32)],False,(255,0,255),2)
-                else:self._lka_result=None;self._lka_control.reset();self._lka5_control.reset();self._local_motion.reset()
                 dong=tim_roi_dong(work,roi,lanes[1],lanes[2],self._cv_white.get()) if dynamic else None
                 self._metric_result=phan_tich_metric(work,lanes[2],dong[1],self._metric_cfg) if metric and (not vo or teach) else None
                 self._metric_cached_memory=self._metric_memory.update(self._metric_result[1],time.monotonic()) if metric and (not vo or teach) else None
@@ -368,8 +349,7 @@ class GiaoDienTichHop(GiaoDienMoi):
                 self._cv_result=(lanes,road,dong);self._cv_ms=(time.perf_counter()-start)*1000;self._cv_key=key
                 now=time.monotonic();self._cv_times=[t for t in self._cv_times if now-t<1]+[now]
             lanes,road,dong=self._cv_result; overlay,canny,mask,info=lanes
-            if lka_mode:arr=self._lka_result[0]
-            elif teach:arr,info=dong
+            if teach:arr,info=dong
             elif vo: arr=self._vo_view
             elif metric: arr=self._metric_result[0];info=dong[1]
             elif dynamic: arr,info=dong
@@ -391,27 +371,7 @@ class GiaoDienTichHop(GiaoDienMoi):
                 if info.get('muc_bang_chung')=='ONE':huong+=' (1 biên)'
                 lane+=f'\nHướng xa: {huong}'
 
-            if self._lka_result is not None and time.monotonic()-self._cv_stamp>.15:
-                self._lka_result[1]['virtual_pwm']=(self._lka_control if use_v6 else self._lka5_control).update(self._lka_result[1],self._cv_stamp,time.monotonic()-self._cv_stamp)
-            if lka_mode:
-                v4=self._lka_result[1];c=v4['curve'];pwm=v4['virtual_pwm'];e=v4['envelope']
-                direction={'LEFT':'Cua trái','RIGHT':'Cua phải','STRAIGHT':'Chưa thấy cua rõ','UNKNOWN':'Chưa xác định'}[c['huong']]
-                lane=f'{v4["state"]} | {direction} | {len(v4["marks"])} vạch ứng viên | {v4.get("source","V5")}'
-                if c['khoang_cm'] is not None:lane+=f' | Dấu hiệu cua ~{c["khoang_cm"]:.0f} cm'
-                if v4['width_cm'] is not None:lane+=f' | Rộng ~{v4["width_cm"]:.1f} cm'
-                lane+=f'\nBao thân xe: {e["state"]} | PWM ảo L/R: {pwm["left"]}/{pwm["right"]} | {pwm["reason"]}'
-                if pwm.get('lookahead_cm') is not None:lane+=f'\nNhìn trước: {pwm["lookahead_cm"]:.1f} cm | Tốc độ mô hình: {pwm["estimated_speed_cm_s"]:.1f} cm/s'
-                if pwm.get('memory_age_s') is not None:lane+=f' | Quỹ đạo nhớ: {pwm["memory_age_s"]:.2f}s'
-                if not v4['mask_confirmed']:lane+=' | Chưa xác nhận mask thân xe'
-            elif teach:
-                rec=self._recorder;v=self._vo_result if vo else {'state':'WAIT'}
-                status='Chưa ghi' if rec is None else ('Lỗi ghi: '+rec.error if rec.error else f'{"Đã lưu" if rec.closed.is_set() else "Đang kết thúc" if rec.stop_event.is_set() else "REC"}: {rec.count} ảnh | Bỏ hàng đợi: {rec.dropped}')
-                lane+=f'\n{status} | VO: {v["state"]} | Lịch sử vùng mù: {self._registered["blind_points"]} điểm'
-                if v.get('reason') and v['state'] not in ('OK','READY'):lane+=' | '+v['reason']
-                if self._lka_result:
-                    a=self._lka_result[1];pwm=a['virtual_pwm']
-                    lane+=f'\nLKA mới: {a["state"]} | PWM ảo {pwm["left"]}/{pwm["right"]} | {pwm["reason"]}'
-            elif vo:
+            if vo:
                 v=self._vo_result;st=v["state"]
                 if st=="OK":
                     lane=(f'Tiến theo trục gốc: {v["z_cm"]:.1f} cm | Ngang: {v["x_cm"]:+.1f} cm | Góc: {v["yaw_deg"]:+.1f}°\n'
@@ -458,7 +418,7 @@ class GiaoDienTichHop(GiaoDienMoi):
         try:
             self._recorder=GhiDuLieu(folder,{'roi':self.cac_vung,'metric':self._metric_cfg,'vehicle_cm':{'length':26,'width':17.5,'track':13.5,'wheelbase':11.5,'camera_height':None,'camera_behind_front':20,'blind':None,'lane_width':27,'dash_length':10,'dash_gap':7},'body_mask':self._body_cfg,'lka_calibration':THONG_SO,'note':'Manual observation; CYD command telemetry only, not measured PWM. Camera height/blind unknown after relocation; camera behind front 20 cm user reported.'},cyd_ip=self.cyd_ip)
         except Exception as exc:messagebox.showerror('Ghi dữ liệu',str(exc),parent=self._root);return
-        self._vo.reset();self._map_observed.reset();self._moc_vach.reset();self._lka_control.reset();self._lka5_control.reset();self._local_motion.reset();self._cv_key=None;self.ve_anh()
+        self._vo.reset();self._map_observed.reset();self._moc_vach.reset();self._cv_key=None;self.ve_anh()
 
     def _stop_record(self):
         if self._recorder is not None:self._recorder.stop()
@@ -472,32 +432,16 @@ class GiaoDienTichHop(GiaoDienMoi):
         else:messagebox.showinfo('Thư mục',str(folder),parent=self._root)
 
     def _open_test_video(self):
-        if self._video_test is None:
-            self._video_test = VideoTest(self)
-        self._video_test.open()
-        self._sync_test_video(mode='loc' if self.trang == 'bev' else 'yolo')
+        self._toolbar.open_video()
 
-    def _sync_test_video(self, mode='yolo'):
-        if self._video_test is not None:
-            self._video_test.select_mode(mode)
-            if mode == 'yolo' and self._video_test.capture is not None:
-                if self._yolo_panel is not None:
-                    self._yolo_panel.hide()
-                self._video_test.lift()
-
-
-
-    def _yolo_camera_frame(self):
-        stamp = float(self.thoi_diem_anh or 0)
-        return self.anh_goc if time.monotonic() - stamp <= 1.5 else None
+    def _sync_test_video(self, mode=None):
+        pass
 
     def dong(self):
         if hasattr(self,"_live_ldw"):self._live_ldw.close()
         if getattr(self, '_video_window', None) is not None:
             self._video_window.close()
-        if self._video_test is not None:self._video_test.close()
         if getattr(self,"_simulation",None) is not None:self._simulation.close()
-        if self._yolo_panel is not None:self._yolo_panel.close()
         self._stop_record()
         if self._recorder is not None:self._recorder.thread.join(timeout=5.)
         super().dong()
@@ -533,7 +477,7 @@ def main():
     root=tk.Tk()
     try:GiaoDienTichHop(root)
     except Exception as e:
-        root.overrideredirect(False);messagebox.showerror('ADAS',f'Không thể mở bản tích hợp: {e}',parent=root);root.destroy();raise
+        root.overrideredirect(False);messagebox.showerror('LDW',f'Không thể mở Tool 1: {e}',parent=root);root.destroy();raise
     root.mainloop()
 
 if __name__=='__main__':main()

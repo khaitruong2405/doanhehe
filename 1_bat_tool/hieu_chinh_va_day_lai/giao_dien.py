@@ -7,7 +7,6 @@ from queue import Queue, Empty
 
 from PIL import Image, ImageTk
 from hieu_chinh_va_day_lai.hinh_anh.thu_nhan_hinh_anh import thu_nhan_hinh_anh
-from adas_core.client import subscribe as receive_shared
 
 from hieu_chinh_va_day_lai.hieu_chinh.vung_quan_sat import (
     doc_cau_hinh, luu_cau_hinh, cat_vung, hop_le,
@@ -378,8 +377,8 @@ class GiaoDien:
     def bat_dau(self):
         if self.dung.is_set():
             return
-        self.luong = threading.Thread(target=receive_shared,
-                                     args=(self.dung, self.hang_anh, self.hang_trang_thai, thu_nhan_hinh_anh),
+        self.luong = threading.Thread(target=thu_nhan_hinh_anh,
+                                     args=(self.dung, self.hang_anh, self.hang_trang_thai),
                                      daemon=True)
         self.luong.start()
 
