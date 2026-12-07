@@ -474,6 +474,17 @@ int main(void)
             uint16_t sp = 0U;
             if (sl <= 0 && sr <= 0) sp = (uint16_t)(sl < sr ? -sl : -sr);
             Radar_TtcShadowUpdate(sp);
+            /* Bounded diagnostic traffic, independent of safety control. */
+            if (motor_auto_mode) {
+                for (uint8_t i=0U; i<RADAR_COUNT; ++i) {
+                    RadarTtcShadow t = radar_ttc_shadow[i];
+                    snprintf(uart_buf,sizeof(uart_buf),"TTC:%u,%lu,%lu,%ld,%lu,%lu\r\n",
+                        (unsigned)i,(unsigned long)t.sample_ms,(unsigned long)t.distance_cm,
+                        (long)t.closing_mm_s,(unsigned long)t.ttc_relative_ms,
+                        (unsigned long)t.ttc_stationary_ms);
+                    UART2_SendString(uart_buf);
+                }
+            }
             snprintf(uart_buf, sizeof(uart_buf), "AEBTEST:%u,%d,%d\r\n",
                      (unsigned)motor_aeb_test_state, (int)motor_left_percent, (int)motor_right_percent);
             UART2_SendString(uart_buf);

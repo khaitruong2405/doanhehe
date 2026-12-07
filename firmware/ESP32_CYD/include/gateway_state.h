@@ -3,6 +3,12 @@
 #include <stdint.h>
 
 typedef struct {
+    uint32_t sample_ms, distance_cm;
+    int32_t closing_mm_s;
+    uint32_t relative_ms, stationary_ms, received_ms;
+} gateway_ttc_sample_t;
+
+typedef struct {
     bool ecu_online;
     bool distance_valid;
     bool radar_clear; /* 401 sentinel: all completed echoes beyond measurement range. */
@@ -20,6 +26,7 @@ typedef struct {
     uint8_t aeb_test_state;
     int applied_left, applied_right;
     uint32_t aeb_test_ms;
+    gateway_ttc_sample_t ttc[3];
     uint32_t rx_frames;
     uint32_t tx_frames;
     uint32_t invalid_frames;

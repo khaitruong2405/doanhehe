@@ -51,6 +51,9 @@ void gateway_state_on_line(const char *line) {
     int fl = -1, fr = -1, fc = -1;
     int alert_num = -1;
     int test_state = -1, test_l = 0, test_r = 0;
+    unsigned ttc_index;
+    unsigned long ttc_stamp, ttc_dist, ttc_rel, ttc_stat;
+    long ttc_speed;
 
     portENTER_CRITICAL(&state_lock);
     state.rx_frames++;
@@ -108,6 +111,11 @@ void gateway_state_on_line(const char *line) {
         state.rear_distance_cm = 999;
         state.rear_valid = false;
         state.rear_alert = false;
+    } else if (sscanf(line,"TTC:%u,%lu,%lu,%ld,%lu,%lu",&ttc_index,&ttc_stamp,&ttc_dist,&ttc_speed,&ttc_rel,&ttc_stat)==6 &&
+               ttc_index<3U) {
+        state.ttc[ttc_index]=(gateway_ttc_sample_t){
+            (uint32_t)ttc_stamp,(uint32_t)ttc_dist,(int32_t)ttc_speed,
+            (uint32_t)ttc_rel,(uint32_t)ttc_stat,now_ms()};
     } else if (sscanf(line, "AEBTEST:%d,%d,%d", &test_state, &test_l, &test_r) == 3 &&
                test_state >= 0 && test_state <= 5 && test_l >= -100 && test_l <= 100 &&
                test_r >= -100 && test_r <= 100) {

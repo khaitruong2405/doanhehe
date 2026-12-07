@@ -253,6 +253,24 @@ static esp_err_t status_handler(httpd_req_t *req) {
     const char *auto_stop_reason = s_auto_stop_reason;
     portEXIT_CRITICAL(&state_lock);
 
+    /* Diagnostic fields only; age is local RX age, not sensor age. */
+    char ttc_json[320];
+    uint32_t ttc_now=(uint32_t)(esp_timer_get_time()/1000ULL);
+    int used=0;
+    ttc_json[used++]='[';
+    for (int i=0;i<3;++i) {
+        gateway_ttc_sample_t t=snap.ttc[i];
+        bool fresh=t.received_ms && ttc_now-t.received_ms<=350U;
+        int n=snprintf(ttc_json+used,sizeof(ttc_json)-(size_t)used,
+            "%s[%lu,%ld,%lld,%lld]",
+            i?",":"",(unsigned long)(fresh?t.distance_cm:999U),
+            (long)(fresh?t.closing_mm_s:0),
+            fresh&&t.relative_ms!=UINT32_MAX?(long long)t.relative_ms:-1LL,
+            fresh&&t.stationary_ms!=UINT32_MAX?(long long)t.stationary_ms:-1LL);
+        if(n<0 || (size_t)n>=sizeof(ttc_json)-(size_t)used-2U) { used=1; break; }
+        used+=n;
+    }
+    ttc_json[used++]=']';ttc_json[used]=0;
     char web_metadata[256];
     gateway_web_metadata(web_metadata, sizeof(web_metadata));
     char adas_meta[384],speaker_meta[128];
@@ -264,7 +282,7 @@ static esp_err_t status_handler(httpd_req_t *req) {
              "\"distance_cm\":%d,\"rear_cm\":-1,\"alert\":false,\"trim\":%d,\"ecu_online\":%s,\"radar_clear\":%s,"
              "\"radar_no_target_value\":401,\"radar_left_cm\":%d,\"radar_right_cm\":%d,\"radar_center_cm\":%d,"
              "\"rx_frames\":%lu,\"invalid_frames\":%lu,"
-             "\"requested_mode\":\"%s\",\"motion_state\":\"%s\",\"auto_stop_reason\":\"%s\",\"web\":%s,\"adas\":%s,\"speaker\":%s}",
+             "\"requested_mode\":\"%s\",\"motion_state\":\"%s\",\"auto_stop_reason\":\"%s\",\"aeb_test_state\":%u,\"applied_left\":%d,\"applied_right\":%d,\"ttc\":%s,\"web\":%s,\"adas\":%s,\"speaker\":%s}",
              st_req, st_eff, th_cmd, h_cmd, ml, mr,
              (unsigned long)cid, (unsigned long)cts,
              csrc, cmode, cvalid ? "true" : "false", (unsigned long)s_auto_epoch,
@@ -274,7 +292,8 @@ static esp_err_t status_handler(httpd_req_t *req) {
              (unsigned long)snap.rx_frames, (unsigned long)snap.invalid_frames,
              requested_auto ? "AUTO" : "MANUAL",
              requested_auto ? (effective_manual ? "AUTO_SAFETY_STOP" : (lane_fresh ? "AUTO_COMMAND_FRESH" : "AUTO_WAIT_GUIDANCE")) : "MANUAL",
-             auto_stop_reason, web_metadata, adas_meta, speaker_meta);
+             auto_stop_reason, (unsigned)snap.aeb_test_state, snap.applied_left, snap.applied_right,
+             ttc_json, web_metadata, adas_meta, speaker_meta);
     if (length < 0 || length >= status_capacity) {
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Status overflow");
     }
@@ -369,6 +388,14 @@ static esp_err_t car_control_handler(httpd_req_t *req) {
     if (speed > 100) speed = 100;
 
     char cmd[48];
+    /* An active one-shot test accepts only STOP or its own lease refresh. */
+    portENTER_CRITICAL(&state_lock);
+    bool test_busy=s_test_session != 0;
+    portEXIT_CRITICAL(&state_lock);
+    if (test_busy && !explicit_stop) {
+        httpd_resp_set_type(req,"application/json");
+        return httpd_resp_sendstr(req,"{\"ok\":false,\"reason\":\"AEB_TEST_BUSY\"}");
+    }
     gateway_note_user_mode(mode == 1 && stop_flag != 1);
     if (stop_flag == 1 || (mode != 1 && (speed == 0 || (dir == 0 && fabsf(steer_req) < 0.01f)))) {
         gateway_lane_command_invalidate();
