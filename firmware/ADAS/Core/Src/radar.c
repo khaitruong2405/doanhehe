@@ -7,6 +7,10 @@ typedef struct {
     GPIO_TypeDef *echo_port;
     uint16_t echo_pin;
 } RadarPin;
+/* Installed modules: RCWL-9610A GPIO / 3.3 V on both sides;
+ * classic HC-SR04 / 5 V at center. Both use TRIG/ECHO, >=10 us
+ * trigger and the existing 70 ms acoustic slot. No unverified
+ * model-specific no-target pulse width is assumed. */
 static const RadarPin pins[RADAR_COUNT] = {
     {GPIOB, GPIO_PIN_4, GPIOB, GPIO_PIN_5},
     {GPIOB, GPIO_PIN_10, GPIOB, GPIO_PIN_11},
@@ -73,10 +77,17 @@ static uint32_t diag_no_rise[RADAR_COUNT];
 RadarDiagnostic radar_fault_diag[RADAR_COUNT];
 uint32_t radar_fault_seq;
 uint8_t radar_fault_mask;
-static volatile uint8_t phase; /* 0 idle, 1 awaiting rise, 2 high, 3 complete */
+/* Late edges must not become successful samples merely because the
+ * main loop has not yet serviced a timeout. Keep wire status 2/3. */
+enum { PHASE_IDLE, PHASE_WAIT_RISE, PHASE_HIGH, PHASE_COMPLETE,
+       PHASE_LATE_RISE, PHASE_LATE_FALL };
+#define RADAR_RISE_TIMEOUT_US 30000U
+#define RADAR_HIGH_TIMEOUT_US 60000U
+#define RADAR_TRANSACTION_US ((RADAR_TRIGGER_PERIOD_MS-5U)*1000U)
+static volatile uint8_t phase;
 static volatile uint8_t active;
-static volatile uint32_t rise_cycles, width_cycles;
-static uint32_t start_cycles, last_trigger_ms, cycles_per_us;
+static volatile uint32_t rise_cycles, width_cycles, start_cycles;
+static uint32_t last_trigger_ms, cycles_per_us;
 static uint8_t next_sensor;
 /* Preserve wire indices: LEFT=0, RIGHT=1, CENTER=2. */
 static const uint8_t radar_sequence[] = {2U, 0U, 2U, 1U};
@@ -199,7 +210,7 @@ void Radar_Init(void)
         HAL_GPIO_Init(pins[i].trig_port, &gpio);
         gpio.Pin = pins[i].echo_pin;
         gpio.Mode = GPIO_MODE_IT_RISING_FALLING;
-        gpio.Pull = GPIO_NOPULL; /* Required for direct 5 V on FT inputs. */
+        gpio.Pull = GPIO_NOPULL; /* CENTER 5 V on FT PB7; sides use 3.3 V. */
         HAL_GPIO_Init(pins[i].echo_port, &gpio);
         __HAL_GPIO_EXTI_CLEAR_IT(pins[i].echo_pin);
     }
@@ -217,12 +228,19 @@ void Radar_OnEdge(uint16_t pin)
     const RadarPin *sensor = &pins[active];
     if (pin != sensor->echo_pin) return;
     GPIO_PinState level = HAL_GPIO_ReadPin(sensor->echo_port, pin);
-    if (phase == 1U && level == GPIO_PIN_SET) {
-        rise_cycles = now;
-        phase = 2U;
-    } else if (phase == 2U && level == GPIO_PIN_RESET) {
+    if (phase == PHASE_WAIT_RISE && level == GPIO_PIN_SET) {
+        if (now-start_cycles >= RADAR_RISE_TIMEOUT_US*cycles_per_us ||
+            now-start_cycles >= RADAR_TRANSACTION_US*cycles_per_us) {
+            phase = PHASE_LATE_RISE;
+        } else {
+            rise_cycles = now;
+            phase = PHASE_HIGH;
+        }
+    } else if (phase == PHASE_HIGH && level == GPIO_PIN_RESET) {
         width_cycles = now - rise_cycles;
-        phase = 3U;
+        phase = (width_cycles >= RADAR_HIGH_TIMEOUT_US*cycles_per_us ||
+                 now-start_cycles >= RADAR_TRANSACTION_US*cycles_per_us)
+                ? PHASE_LATE_FALL : PHASE_COMPLETE;
     }
 }
 
@@ -312,22 +330,32 @@ void Radar_Process(void)
 {
     if (!radar_enabled) return;
     uint32_t now_ms = HAL_GetTick();
-    uint32_t elapsed = DWT->CYCCNT - start_cycles;
     uint32_t irq_state = __get_PRIMASK();
-    /* Snapshot/timeout decisions cannot race with a rising/falling interrupt. */
+    /* Snapshot phase and time together, then consume exactly one result. */
     __disable_irq();
+    uint32_t now_cycles = DWT->CYCCNT;
+    uint32_t elapsed = now_cycles-start_cycles;
     uint8_t state = phase;
     uint32_t pulse = width_cycles;
-    if (state == 3U ||
-        (state == 1U && elapsed >= 30000U * cycles_per_us) ||
-        (state == 2U && (uint32_t)(DWT->CYCCNT - rise_cycles) >= 60000U * cycles_per_us)) {
-        phase = 0U;
+    if (state == PHASE_WAIT_RISE &&
+        (elapsed >= RADAR_RISE_TIMEOUT_US*cycles_per_us ||
+         elapsed >= RADAR_TRANSACTION_US*cycles_per_us))
+        state = PHASE_LATE_RISE;
+    if (state == PHASE_HIGH &&
+        (now_cycles-rise_cycles >= RADAR_HIGH_TIMEOUT_US*cycles_per_us ||
+         elapsed >= RADAR_TRANSACTION_US*cycles_per_us))
+        state = PHASE_LATE_FALL;
+    if (state == PHASE_COMPLETE || state == PHASE_LATE_RISE ||
+        state == PHASE_LATE_FALL) {
+        phase = PHASE_IDLE;
         __set_PRIMASK(irq_state);
-        publish(active, state == 3U ? 0U : (state == 1U ? 2U : 3U),
-                state == 3U ? pulse / cycles_per_us : 0U);
+        publish(active, state == PHASE_COMPLETE ? 0U :
+                (state == PHASE_LATE_RISE ? 2U : 3U),
+                state == PHASE_COMPLETE ? pulse/cycles_per_us : 0U);
     } else {
         __set_PRIMASK(irq_state);
     }
+    now_ms = HAL_GetTick();
 #if RADAR_ISOLATION_DIAGNOSTICS
     if (!iso_allow_slot(now_ms)) return;
 #endif
@@ -350,7 +378,14 @@ void Radar_Process(void)
     irq_state = __get_PRIMASK();
     __disable_irq();
     __HAL_GPIO_EXTI_CLEAR_IT(sensor->echo_pin);
-    phase = 1U;
+    /* Recheck after the low setup interval; do not arm on a high line. */
+    if (HAL_GPIO_ReadPin(sensor->echo_port, sensor->echo_pin) == GPIO_PIN_SET) {
+        __set_PRIMASK(irq_state);
+        publish(active, 1U, 0U);
+        return;
+    }
+    phase = PHASE_WAIT_RISE;
+    last_trigger_ms = HAL_GetTick();
     start_cycles = DWT->CYCCNT;
     HAL_GPIO_WritePin(sensor->trig_port, sensor->trig_pin, GPIO_PIN_SET);
     delay_us(20U);
@@ -382,7 +417,13 @@ static uint32_t fresh_distance(uint8_t index)
             outside_count[index]>=RADAR_OUTSIDE_CONFIRM_COUNT ||
             accepted_age>pending_limit)
             return RADAR_INVALID;
-        return d;
+        /* Held range is not a new measurement. Reduce the effective
+         * clearance by an explicit model-vehicle engineering margin of
+         * 1 cm per 10 ms (1 m/s), rounded up. This is NOT a validated
+         * bound on an external moving obstacle. Never increase range.
+         * Floor at 2 cm so the existing <=12 cm AEB stop still fires. */
+        uint32_t reserve_cm = (accepted_age+9U)/10U;
+        return d>reserve_cm+2U ? d-reserve_cm : 2U;
     }
     if (accepted_age>limit) return RADAR_INVALID;
     return d;

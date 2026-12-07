@@ -69,25 +69,46 @@ int main(void){
     assert(Radar_Distance(2)==RADAR_INVALID);Motor_Process();pair(0,0);assert(motor_aeb_test_state==3U);
     puts("PASS stale center fail-safe");
 
-    /* Transition: pending long echo must never renew an accepted range.
-       Three consecutive fresh completions recover the sentinel, not motion. */
+    /* Existing regression updated for the bounded pending transition.
+       A completed long echo does not refresh the accepted measurement. */
     reset_test();all(100);start(25);pair(-25,-25);
     uint32_t accepted=radar_readings[0].last_update_ms;
     mock_tick+=240U;publish(0,0,47240U);publish(1,0,5800U);publish(2,0,5800U);
-    assert(range_state[0]==RANGE_PENDING && Radar_Distance(0)==100U);
+    assert(range_state[0]==RANGE_PENDING && Radar_Distance(0)==76U);
     assert(radar_readings[0].last_update_ms==accepted);
-    mock_tick+=161U;cmd("AEBTEST:KEEP");Motor_Process();pair(0,0);
-    assert(motor_aeb_test_state==3U && radar_fault_mask==1U);
-    mock_tick+=79U;publish(0,0,47240U);
-    assert(Radar_Distance(0)==RADAR_INVALID);
-    mock_tick+=240U;publish(0,0,47240U);
+    mock_tick+=161U;cmd("AEBTEST:KEEP");Motor_Process();pair(-25,-25);
+    assert(motor_aeb_test_state==1U && Radar_Distance(0)==59U);
+    mock_tick+=79U;publish(0,0,47240U);publish(1,0,5800U);publish(2,0,5800U);
+    assert(Radar_Distance(0)==52U);
+    mock_tick+=240U;publish(0,0,47240U);publish(1,0,5800U);publish(2,0,5800U);
     assert(Radar_Distance(0)==RADAR_NO_TARGET);
-    cmd("AEBTEST:KEEP");Motor_Process();pair(0,0);
+    cmd("STOP");Motor_Process();pair(0,0);
     publish(0,0,5800U);assert(Radar_Distance(0)==100U);
     publish(0,2,0);assert(Radar_Distance(0)==RADAR_INVALID);
     publish(0,0,47240U);mock_tick+=401U;publish(0,0,47240U);
     assert(outside_count[0]==1U && Radar_Distance(0)==RADAR_INVALID);
-    puts("PASS out-of-range confirmation, stale gap, reacquisition and no re-arm");
+    puts("PASS out-of-range confirmation, conservative pending range and stale gap");
+
+    reset_test();all(35);start(20);pair(-20,-20);
+    mock_tick+=240U;publish(0,0,47240U);publish(1,0,5800U);publish(2,0,5800U);
+    assert(Radar_Distance(0)==11U);
+    Motor_Process();pair(0,0);assert(motor_aeb_test_state==2U);
+
+    /* Check actual edge handler without creating another tool or fixture. */
+    reset_test();active=0U;phase=PHASE_WAIT_RISE;start_cycles=1000U;
+    mock_echo=GPIO_PIN_SET;
+    mock_dwt.CYCCNT=start_cycles+RADAR_RISE_TIMEOUT_US*cycles_per_us;
+    Radar_OnEdge(GPIO_PIN_5);assert(phase==PHASE_LATE_RISE);
+    phase=PHASE_WAIT_RISE;mock_dwt.CYCCNT=start_cycles+200U*cycles_per_us;
+    Radar_OnEdge(GPIO_PIN_5);assert(phase==PHASE_HIGH);
+    mock_echo=GPIO_PIN_RESET;
+    mock_dwt.CYCCNT=rise_cycles+47240U*cycles_per_us;
+    Radar_OnEdge(GPIO_PIN_5);assert(phase==PHASE_COMPLETE);
+    phase=PHASE_HIGH;
+    mock_dwt.CYCCNT=start_cycles+RADAR_TRANSACTION_US*cycles_per_us;
+    Radar_OnEdge(GPIO_PIN_5);assert(phase==PHASE_LATE_FALL);
+    phase=PHASE_IDLE;
+    puts("PASS pending near stop and late edge rejection");
 
     reset_test();publish(2,0,25U*58U);mock_tick+=140U;publish(2,0,20U*58U);
     assert(radar_ttc_shadow[2].closing_mm_s==357);
