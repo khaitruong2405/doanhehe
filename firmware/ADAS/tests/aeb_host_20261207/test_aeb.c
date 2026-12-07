@@ -79,11 +79,21 @@ int main(void){
     mock_tick+=140U;all(20);Motor_Process();
 #if AEB_TTC_ACTUATION
     pair(0,0);assert(motor_aeb_test_state==2U);
+    assert(motor_aeb_test_detail==2U || motor_aeb_test_detail==3U);
     puts("PASS hybrid candidate additive TTC stop");
 #else
     pair(-45,-45);assert(motor_aeb_test_state==1U);
     puts("PASS default shadow mode preserves distance slowdown");
 #endif
+    cmd("STOP");pair(0,0);
+    reset_test();all(20);start(50);
+#if AEB_TTC_ACTUATION
+    pair(0,0);assert(motor_aeb_test_state==2U && motor_aeb_test_detail==3U);
+    assert(motor_aeb_test_pwm==50U);
+#else
+    pair(-45,-45);
+#endif
+    puts("PASS stationary TTC profile and target telemetry");
     cmd("STOP");pair(0,0);
     puts("ALL HOST TESTS PASSED");
     return 0;

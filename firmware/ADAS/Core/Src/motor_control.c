@@ -11,14 +11,12 @@ static uint32_t applied_sequence = 0;
 static volatile uint8_t aeb_enabled = 1U;
 /* One-shot forward AEB test. KEEP never starts or re-arms motion. */
 volatile uint8_t motor_aeb_test_state; /* 0 idle, 1 active, 2 AEB, 3 fault, 4 STOP, 5 timeout */
+volatile uint8_t motor_aeb_test_detail, motor_aeb_test_pwm;
 static volatile uint32_t test_started_ms;
 static volatile uint8_t manual_aeb_latched;
 #define AEB_TEST_MAX_MS 15000U
 #define AEB_TEST_KEEP_MS 500U
-/* Experimental TTC must be validated before enabling actuation. */
-#ifndef AEB_TTC_ACTUATION
-#define AEB_TTC_ACTUATION 0
-#endif
+/* Candidate threshold for controlled AUTO experiments, NOT calibrated. */
 #define AEB_TTC_STOP_MS 600U
 
 static volatile int16_t user_target_speed = 0;
@@ -134,6 +132,8 @@ uint8_t Motor_OnLine(const char *line)
         user_target_speed = left;
         command_ms = test_started_ms = HAL_GetTick();
         motor_aeb_test_state = 1U;
+        motor_aeb_test_detail = 0U;
+        motor_aeb_test_pwm = (uint8_t)pwm;
         requested_sequence++;
         __set_PRIMASK(irq_state);
         return 1U;
@@ -143,7 +143,10 @@ uint8_t Motor_OnLine(const char *line)
         if (next != motor_auto_mode) {
             Motor_EmergencyStop();
             /* Preserve terminal result until the next explicit AUTO transition. */
-            if (next) motor_aeb_test_state = 0U;
+            if (next) {
+                motor_aeb_test_state = 0U;
+                motor_aeb_test_detail = motor_aeb_test_pwm = 0U;
+            }
         }
         motor_auto_mode = next;
         return 1U;
@@ -154,7 +157,7 @@ uint8_t Motor_OnLine(const char *line)
             uint8_t was_active = motor_aeb_test_state == 1U;
             Motor_EmergencyStop();
             adas_sensor_guard_enabled = next;
-            if (was_active && !next) motor_aeb_test_state=3U;
+            if (was_active && !next) {motor_aeb_test_state=3U;motor_aeb_test_detail=4U;}
         }
         return 1U;
     }
@@ -168,6 +171,7 @@ uint8_t Motor_OnLine(const char *line)
             if (!next && motor_auto_mode && motor_aeb_test_state == 1U) {
                 Motor_EmergencyStop();
                 motor_aeb_test_state = 3U;
+                motor_aeb_test_detail = 4U;
             }
         }
         __set_PRIMASK(irq_state);
@@ -290,7 +294,10 @@ void Motor_EmergencyStop(void)
     __disable_irq();
     user_target_speed = 0;
     user_pair = 0;
-    if (motor_aeb_test_state == 1U) motor_aeb_test_state = 4U;
+    if (motor_aeb_test_state == 1U) {
+        motor_aeb_test_state = 4U;
+        motor_aeb_test_detail = 5U;
+    }
     motor_override = 0;
     adas_active = 0;
     requested_pair = 0;
@@ -345,6 +352,7 @@ void Motor_Process(void)
          now - command_ms > AEB_TEST_KEEP_MS || now - test_started_ms > AEB_TEST_MAX_MS)) {
         uint8_t reason = (!aeb_enabled || !adas_sensor_guard_enabled) ? 3U : 5U;
         Motor_EmergencyStop(); motor_aeb_test_state = reason;
+        motor_aeb_test_detail = reason==3U?4U:6U;
         __set_PRIMASK(irq_state); return;
     }
     if (user_pair && (uint32_t)(now-command_ms)>1000U) {
@@ -357,16 +365,16 @@ void Motor_Process(void)
 
     if (motor_auto_mode && motor_aeb_test_state != 1U) left = right = 0;
     if (left < 0 || right < 0) {
-        uint8_t reason = 0U;
+        uint8_t reason = 0U, detail = 0U;
         if (manual_aeb_latched && !motor_auto_mode) reason = 2U;
-        if (motor_auto_mode && (!aeb_enabled || !adas_sensor_guard_enabled)) reason = 3U;
+        if (motor_auto_mode && (!aeb_enabled || !adas_sensor_guard_enabled)) {reason=3U;detail=4U;}
         if (aeb_enabled && adas_sensor_guard_enabled) {
-            if (Radar_FrontDistance() == RADAR_INVALID) reason = 3U;
+            if (Radar_FrontDistance() == RADAR_INVALID) {reason=3U;detail=4U;}
             else {
                 uint32_t distance = Radar_SafetyDistance();
                 if (distance != RADAR_INVALID && distance != RADAR_NO_TARGET) {
                     AEB_LimitForwardPwm(distance, &left, &right);
-                    if (left == 0 && right == 0) reason = 2U;
+                    if (left == 0 && right == 0) {reason=2U;detail=1U;}
                 }
 #if AEB_TTC_ACTUATION
                 /* Additional stop only in the bounded AUTO test. Use the larger
@@ -379,9 +387,9 @@ void Motor_Process(void)
                         uint32_t rel=radar_ttc_shadow[i].ttc_relative_ms;
                         uint32_t stat=Radar_TtcStationaryMs(i,pwm);
                         uint32_t limit=i==2U?RADAR_CENTER_FRESH_MS:RADAR_SIDE_FRESH_MS;
-                        if (age<=limit &&
-                            ((rel!=UINT32_MAX && rel<=AEB_TTC_STOP_MS+age) ||
-                             (stat!=UINT32_MAX && stat<=AEB_TTC_STOP_MS+age))) reason=2U;
+                        if (age>limit) continue;
+                        if (rel!=UINT32_MAX && rel<=AEB_TTC_STOP_MS+age) {reason=2U;detail=2U;break;}
+                        if (stat!=UINT32_MAX && stat<=AEB_TTC_STOP_MS+age) {reason=2U;detail=3U;break;}
                     }
                 }
 #endif
@@ -391,7 +399,7 @@ void Motor_Process(void)
             uint32_t irq = __get_PRIMASK(); __disable_irq();
             /* A newer drive command must never postpone a safety stop. */
             Motor_EmergencyStop();
-            if (motor_auto_mode) motor_aeb_test_state = reason;
+            if (motor_auto_mode) {motor_aeb_test_state=reason;motor_aeb_test_detail=detail;}
             else manual_aeb_latched = 1U;
             __set_PRIMASK(irq); return;
         }

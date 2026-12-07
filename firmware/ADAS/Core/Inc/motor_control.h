@@ -15,6 +15,12 @@ void Motor_GetUserPair(int16_t *left, int16_t *right);
 void Motor_ResumeUser(void);
 extern volatile uint8_t motor_auto_mode;
 extern volatile uint8_t motor_aeb_test_state;
+extern volatile uint8_t motor_aeb_test_detail; /* 0 none, 1 distance, 2 relative TTC, 3 stationary TTC, 4 fault, 5 STOP, 6 timeout */
+extern volatile uint8_t motor_aeb_test_pwm;
+/* Controlled AUTO test branch: additive TTC braking only; not calibrated for release. */
+#ifndef AEB_TTC_ACTUATION
+#define AEB_TTC_ACTUATION 1
+#endif
 void Motor_SetDirect(int16_t left, int16_t right);
 void Motor_SetOverride(uint8_t enable);
 uint8_t Motor_GetOverride(void);

@@ -23,7 +23,8 @@ typedef struct {
     bool motor_running;
     bool brake_valid;
     bool brake_active;
-    uint8_t aeb_test_state;
+    uint8_t aeb_test_state, aeb_test_detail, aeb_test_pwm;
+    bool aeb_ttc_actuation;
     int applied_left, applied_right;
     uint32_t aeb_test_ms;
     gateway_ttc_sample_t ttc[3];

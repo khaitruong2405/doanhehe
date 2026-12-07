@@ -283,7 +283,7 @@ static esp_err_t status_handler(httpd_req_t *req) {
              "\"distance_cm\":%d,\"rear_cm\":-1,\"alert\":false,\"trim\":%d,\"ecu_online\":%s,\"radar_clear\":%s,"
              "\"radar_no_target_value\":401,\"radar_left_cm\":%d,\"radar_right_cm\":%d,\"radar_center_cm\":%d,"
              "\"rx_frames\":%lu,\"invalid_frames\":%lu,"
-             "\"requested_mode\":\"%s\",\"motion_state\":\"%s\",\"auto_stop_reason\":\"%s\",\"aeb_test_state\":%u,\"applied_left\":%d,\"applied_right\":%d,\"ttc\":%s,\"web\":%s,\"adas\":%s,\"speaker\":%s}",
+             "\"requested_mode\":\"%s\",\"motion_state\":\"%s\",\"auto_stop_reason\":\"%s\",\"aeb_test_state\":%u,\"aeb_test_detail\":%u,\"aeb_test_pwm\":%u,\"aeb_test_valid\":%s,\"aeb_ttc_actuation\":%s,\"applied_left\":%d,\"applied_right\":%d,\"ttc\":%s,\"web\":%s,\"adas\":%s,\"speaker\":%s}",
              st_req, st_eff, th_cmd, h_cmd, ml, mr,
              (unsigned long)cid, (unsigned long)cts,
              csrc, cmode, cvalid ? "true" : "false", (unsigned long)s_auto_epoch,
@@ -293,7 +293,9 @@ static esp_err_t status_handler(httpd_req_t *req) {
              (unsigned long)snap.rx_frames, (unsigned long)snap.invalid_frames,
              requested_auto ? "AUTO" : "MANUAL",
              requested_auto ? (effective_manual ? "AUTO_SAFETY_STOP" : (lane_fresh ? "AUTO_COMMAND_FRESH" : "AUTO_WAIT_GUIDANCE")) : "MANUAL",
-             auto_stop_reason, (unsigned)snap.aeb_test_state, snap.applied_left, snap.applied_right,
+             auto_stop_reason, (unsigned)snap.aeb_test_state, (unsigned)snap.aeb_test_detail,
+             (unsigned)snap.aeb_test_pwm, snap.ecu_online && snap.aeb_test_ms && ttc_now-snap.aeb_test_ms<=350U?"true":"false",
+             snap.aeb_ttc_actuation?"true":"false", snap.applied_left, snap.applied_right,
              ttc_json, web_metadata, adas_meta, speaker_meta);
     if (length < 0 || length >= status_capacity) {
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Status overflow");

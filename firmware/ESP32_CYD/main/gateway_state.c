@@ -50,7 +50,7 @@ void gateway_state_on_line(const char *line) {
     int distance = -1;
     int fl = -1, fr = -1, fc = -1;
     int alert_num = -1;
-    int test_state = -1, test_l = 0, test_r = 0;
+    int test_state = -1, test_l = 0, test_r = 0, test_detail = 0, test_pwm = 0, test_hybrid = 0;
     unsigned ttc_index;
     unsigned long ttc_stamp, ttc_dist, ttc_rel, ttc_stat;
     long ttc_speed;
@@ -116,10 +116,15 @@ void gateway_state_on_line(const char *line) {
         state.ttc[ttc_index]=(gateway_ttc_sample_t){
             (uint32_t)ttc_stamp,(uint32_t)ttc_dist,(int32_t)ttc_speed,
             (uint32_t)ttc_rel,(uint32_t)ttc_stat,now_ms()};
-    } else if (sscanf(line, "AEBTEST:%d,%d,%d", &test_state, &test_l, &test_r) == 3 &&
+    } else if (sscanf(line, "AEBTEST:%d,%d,%d,%d,%d,%d", &test_state, &test_l, &test_r,
+                     &test_detail, &test_pwm, &test_hybrid) == 6 &&
                test_state >= 0 && test_state <= 5 && test_l >= -100 && test_l <= 100 &&
-               test_r >= -100 && test_r <= 100) {
+               test_r >= -100 && test_r <= 100 && test_detail >= 0 && test_detail <= 6 &&
+               test_pwm >= 0 && test_pwm <= 50 && (test_hybrid==0 || test_hybrid==1)) {
         state.aeb_test_state = (uint8_t)test_state;
+        state.aeb_test_detail = (uint8_t)test_detail;
+        state.aeb_test_pwm = (uint8_t)test_pwm;
+        state.aeb_ttc_actuation = test_hybrid!=0;
         state.applied_left = test_l; state.applied_right = test_r;
         state.aeb_test_ms = now_ms();
     } else if (strcmp(line, "MOTOR:RUN") == 0 || strcmp(line, "MOTOR:STOP") == 0) {

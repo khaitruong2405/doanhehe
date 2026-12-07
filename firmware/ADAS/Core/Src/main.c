@@ -469,10 +469,10 @@ int main(void)
         if ((uint32_t)(now - last_radar_time) >= 100U)
         {
             last_radar_time = now;
-            /* TTC shadow only: observe applied forward PWM at telemetry rate. */
+            /* TTC logging: AUTO uses the test target (same as decision), MANUAL applied PWM. */
             int16_t sl = motor_left_percent, sr = motor_right_percent;
-            uint16_t sp = 0U;
-            if (sl <= 0 && sr <= 0) sp = (uint16_t)(sl < sr ? -sl : -sr);
+            uint16_t sp = motor_auto_mode ? motor_aeb_test_pwm : 0U;
+            if (!motor_auto_mode && sl <= 0 && sr <= 0) sp = (uint16_t)(sl < sr ? -sl : -sr);
             Radar_TtcShadowUpdate(sp);
             /* Bounded diagnostic traffic, independent of safety control. */
             if (motor_auto_mode) {
@@ -485,8 +485,10 @@ int main(void)
                     UART2_SendString(uart_buf);
                 }
             }
-            snprintf(uart_buf, sizeof(uart_buf), "AEBTEST:%u,%d,%d\r\n",
-                     (unsigned)motor_aeb_test_state, (int)motor_left_percent, (int)motor_right_percent);
+            snprintf(uart_buf, sizeof(uart_buf), "AEBTEST:%u,%d,%d,%u,%u,%u\r\n",
+                     (unsigned)motor_aeb_test_state, (int)motor_left_percent, (int)motor_right_percent,
+                     (unsigned)motor_aeb_test_detail, (unsigned)motor_aeb_test_pwm,
+                     (unsigned)(AEB_TTC_ACTUATION!=0));
             UART2_SendString(uart_buf);
             current_distance = get_filtered_distance();
             Update_Traffic_Lights(current_distance);

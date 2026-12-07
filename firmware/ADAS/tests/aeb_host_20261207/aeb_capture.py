@@ -12,7 +12,7 @@ ip=ipaddress.IPv4Address(a.ip)
 if not ip.is_private or ip.is_loopback or a.duration<=0 or a.interval<.2:
     p.error("Use local IPv4, duration >0, interval >=0.2 s")
 url=f"http://{ip}/api/car/status"
-cols=["pc_monotonic_s","ecu_online","state","stop_reason","applied_left","applied_right","sensor","sample_ms","distance_cm","closing_mm_s","relative_ms","stationary_ms","error"]
+cols=["pc_monotonic_s","ecu_online","state","stop_reason","detail","target_pwm","hybrid","test_valid","applied_left","applied_right","sensor","sample_ms","distance_cm","closing_mm_s","relative_ms","stationary_ms","error"]
 begin=time.monotonic()
 with a.out.open("x",newline="",encoding="utf-8") as f:
     w=csv.writer(f);w.writerow(cols)
@@ -25,8 +25,8 @@ with a.out.open("x",newline="",encoding="utf-8") as f:
                 raise ValueError("Missing TTC fields")
             for name,row in zip(("LEFT","RIGHT","CENTER"),d["ttc"]):
                 distance,closing,relative,stationary,stamp=row
-                w.writerow([t-begin,d.get("ecu_online"),d.get("aeb_test_state"),d.get("auto_stop_reason"),d.get("applied_left"),d.get("applied_right"),name,stamp,distance,closing,relative,stationary,""])
+                w.writerow([t-begin,d.get("ecu_online"),d.get("aeb_test_state"),d.get("auto_stop_reason"),d.get("aeb_test_detail"),d.get("aeb_test_pwm"),d.get("aeb_ttc_actuation"),d.get("aeb_test_valid"),d.get("applied_left"),d.get("applied_right"),name,stamp,distance,closing,relative,stationary,""])
         except (OSError,ValueError,TypeError) as e:
-            w.writerow([t-begin]+[""]*11+[str(e)])
+            w.writerow([t-begin]+[""]*15+[str(e)])
         f.flush()
         time.sleep(max(0,a.interval-(time.monotonic()-t)))
