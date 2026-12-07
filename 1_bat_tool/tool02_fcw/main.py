@@ -6,7 +6,7 @@ import os
 import sys
 import time
 import tkinter as tk
-from tkinter import filedialog
+from tkinter import filedialog, messagebox
 from pathlib import Path
 
 if str(Path(__file__).resolve().parents[2]) not in sys.path:
@@ -14,13 +14,17 @@ if str(Path(__file__).resolve().parents[2]) not in sys.path:
 
 import cv2
 from PIL import Image, ImageTk
+import numpy as np
+from hieu_chinh_va_day_lai.giao_dien import ve_bieu_tuong, GoiY, tinh_khung_anh
+from hieu_chinh_va_day_lai.yolo.yolo_worker import YoloWorker
+from hieu_chinh_va_day_lai.yolo.yolo_panel import label_info
 
 from adas_core.perf_logger import PerfCsvLogger
 from tool_camera import Camera
 from adas_core.tool_protocol import pairing_key, exchange
 
 
-MODEL_PATH = Path(__file__).resolve().parent / "model" / "autonomous_vehicle.pt"
+MODEL_PATH = Path(__file__).resolve().parents[1] / "hieu_chinh_va_day_lai/yolo/Model/autonomous_vehicle.pt"
 DEFAULTS = {
     "cyd_host": "192.168.1.196",
     "conf_thr": 0.45,
@@ -79,32 +83,140 @@ class FCWWindow(tk.Tk):
         self._network_error = ''
         self._last_real = False
 
-        top = tk.Frame(self)
-        top.pack(fill="x", padx=8, pady=6)
-        tk.Label(top, text="Che do:").pack(side="left")
-        for val, lbl in [
-            ("video", "1. Test Video"),
-            ("screen_cam", "2. Test Camera"),
-            ("real", "3. Thuc te"),
-        ]:
-            tk.Radiobutton(
-                top, text=lbl, variable=self._mode, value=val, command=self._on_mode_change
-            ).pack(side="left", padx=4)
-        tk.Button(top, text="Chon Video", command=self._pick_video).pack(side="left", padx=6)
-
-        self._status = tk.Label(self, text=f"Khoi tao YOLO ({self._device})...", anchor="w")
-        self._status.pack(fill="x", padx=8)
-        self._canvas = tk.Label(self, bg="#111")
-        self._canvas.pack(fill="both", expand=True, padx=8, pady=8)
-
-        self.protocol("WM_DELETE_WINDOW", self._on_close)
-        self._load_model()
+        self.configure(bg="#212121")
+        self.minsize(620,360)
+        self._view = "vua"
+        self._overlay = True
+        self._zone = False
+        self._group = "all"
+        self._epoch = 0
+        self._last_result = None
+        self._photo = None
+        self._raw = None
+        self._shown = None
+        self._cam_fps = 0.
+        self._times = []
+        self._last_input_at = 0.
+        self._next_video = 0.
+        self._last_poll = 0.
+        self._dist = None
+        self._buttons = {}
+        bar = tk.Frame(self,bg="#303030")
+        bar.pack(fill="x")
+        def button(key, icon, tip, fn, side="left"):
+            c = tk.Canvas(bar,width=48,height=48,bg="#303030",highlightthickness=0,cursor="hand2")
+            c.pack(side=side,padx=2,pady=3)
+            if icon=="risk":
+                c.create_polygon(24,9,39,36,9,36,outline="white",fill="",width=2)
+                c.create_line(24,17,24,26,fill="white",width=2)
+                c.create_oval(23,30,25,32,fill="white",outline="")
+            elif icon=="video":
+                c.create_rectangle(9,12,39,36,outline="white",width=2)
+                c.create_line(24,18,24,30,fill="white",width=2)
+                c.create_line(18,24,30,24,fill="white",width=2)
+            elif icon=="image":
+                c.create_rectangle(9,10,39,38,outline="white",width=2)
+                c.create_oval(15,15,21,21,outline="white",width=2)
+                c.create_line(12,34,23,23,30,31,35,25,fill="white",width=2)
+            else:
+                ve_bieu_tuong(c,icon)
+            c.bind("<ButtonRelease-1>",lambda e:fn())
+            GoiY(c,tip)
+            self._buttons[key]=c
+        button("real","camera","Camera thực tế",lambda:self._set_mode("real"))
+        button("detect","yolo","Bật/tắt khung nhận diện",self._toggle_boxes)
+        button("risk","risk","Hiện vùng nguy cơ FCW",self._toggle_zone)
+        button("image","image","Thử ảnh mẫu",self._pick_image)
+        button("video","video","Thêm video test",self._pick_video)
+        button("screen_cam","mo_phong","Test Camera quay màn hình",lambda:self._set_mode("screen_cam"))
+        button("save","luu","Lưu ảnh đang hiển thị",self._save_image,"right")
+        for key,title in (("goc","Kích thước gốc"),("day","Lấp đầy"),("vua","Vừa khung")):
+            button(key,key,title,lambda k=key:self._set_view(k),"right")
+        foot=tk.Frame(self,bg="#212121")
+        foot.pack(side="bottom",fill="x",padx=8,pady=5)
+        self._status=tk.Label(foot,text="Khởi tạo YOLO...",anchor="w",bg="#212121",fg="#ececec",font=("Segoe UI",9))
+        self._status.pack(fill="x")
+        self._detail=tk.Label(foot,text="FCW: --",anchor="w",bg="#212121",fg="#b4b4b4",font=("Segoe UI",9))
+        self._detail.pack(fill="x")
+        filters=tk.Frame(foot,bg="#212121")
+        filters.pack(fill="x")
+        self._filter=tk.StringVar(value="all")
+        for key,title in (("all","Tất cả"),("car","Ô tô"),("person","Người"),("sign","Biển báo")):
+            tk.Radiobutton(filters,text=title,variable=self._filter,value=key,command=self._redraw,bg="#212121",fg="#ececec",selectcolor="#303030",activebackground="#303030",activeforeground="white").pack(side="left")
+        self._canvas=tk.Canvas(self,bg="#111111",highlightthickness=0)
+        self._canvas.pack(fill="both",expand=True,padx=6,pady=4)
+        self._image_item=self._canvas.create_image(0,0,anchor="nw")
+        self._canvas.bind("<Configure>",lambda e:self._redraw())
+        self.protocol("WM_DELETE_WINDOW",self._on_close)
+        self.bind("<Escape>",lambda e:self._on_close())
+        self._worker=YoloWorker(MODEL_PATH,conf=DEFAULTS["conf_thr"])
         self._on_mode_change()
-        self.after(30, self._tick)
+        self.after(30,self._tick)
 
-    def _load_model(self):
-        from ultralytics import YOLO
-        self._model = YOLO(str(MODEL_PATH))
+    def _set_mode(self,mode):
+        if self._mode.get()!=mode:
+            self._mode.set(mode)
+            self._on_mode_change()
+
+    def _refresh_buttons(self):
+        for k,c in self._buttons.items():
+            active=k==self._mode.get() or k==self._view or (k=="detect" and self._overlay) or (k=="risk" and self._zone)
+            c.configure(bg="#2563eb" if active else "#303030")
+
+    def _set_view(self,key):
+        self._view=key
+        self._refresh_buttons()
+        self._redraw()
+
+    def _toggle_boxes(self):
+        self._overlay=not self._overlay
+        self._refresh_buttons()
+        self._redraw()
+
+    def _toggle_zone(self):
+        self._zone=not self._zone
+        self._refresh_buttons()
+        self._redraw()
+
+    def _pick_image(self):
+        path=filedialog.askopenfilename(filetypes=[("Ảnh","*.jpg *.jpeg *.png *.bmp *.webp")])
+        if not path:return
+        try:
+            with Image.open(path) as im: rgb=np.asarray(im.convert("RGB")).copy()
+        except Exception as exc:
+            messagebox.showerror("Ảnh mẫu",str(exc));return
+        self._mode.set("image")
+        self._on_mode_change()
+        self._raw=rgb
+        self._worker.submit(rgb,source=(self._epoch,time.monotonic()))
+
+    def _save_image(self):
+        if self._shown is None:return
+        path=filedialog.asksaveasfilename(defaultextension=".png",filetypes=[("PNG","*.png")])
+        if path: Image.fromarray(self._shown).save(path)
+
+    def _redraw(self):
+        if self._raw is None:
+            self._canvas.itemconfigure(self._image_item,image="")
+            return
+        result=self._last_result
+        frame=(result[1] if result is not None and self._overlay else self._raw).copy()
+        h,w=frame.shape[:2]
+        if self._zone:
+            cv2.rectangle(frame,(int(w*DEFAULTS["risk_x_min"]),int(h*DEFAULTS["risk_y_min"])),(int(w*DEFAULTS["risk_x_max"]),h-1),(255,180,40),2)
+        if result is not None and self._overlay:
+            for d in result[2]:
+                group,label,color=label_info(str(d["label"]))
+                if self._filter.get() not in ("all",group):continue
+                x1,y1,x2,y2=d["xyxy"]
+                rgb=tuple(int(color[i:i+2],16) for i in (1,3,5))
+                cv2.rectangle(frame,(x1,y1),(x2,y2),rgb,2)
+                cv2.putText(frame,f"{d['label']} {d['conf']:.0%}",(x1,max(14,y1-5)),cv2.FONT_HERSHEY_SIMPLEX,.45,rgb,1,cv2.LINE_AA)
+        self._shown=frame
+        x,y,dw,dh=tinh_khung_anh(max(1,self._canvas.winfo_width()),max(1,self._canvas.winfo_height()),w,h,self._view)
+        self._photo=ImageTk.PhotoImage(Image.fromarray(frame).resize((dw,dh),Image.Resampling.BILINEAR))
+        self._canvas.coords(self._image_item,x,y)
+        self._canvas.itemconfigure(self._image_item,image=self._photo)
 
     def _pick_video(self):
         p = filedialog.askopenfilename(
@@ -128,12 +240,21 @@ class FCWWindow(tk.Tk):
         if self._last_real:
             self._send_cyd_warning('CLEAR')
         self._release_sources()
+        self._epoch += 1
+        self._worker.discard_pending()
+        self._raw = self._shown = self._last_result = None
+        self._times = []
+        self._cam_fps = 0.
+        self._last_input_at = 0.
+        self._next_video = 0.
+        self._refresh_buttons()
+        self._redraw()
         m = self._mode.get()
         self._last_real = m == 'real'
         if m == "video":
             if self._video_path:
                 self._cap = cv2.VideoCapture(self._video_path)
-        else:
+        elif m in ("real","screen_cam"):
             self._cam = Camera()
             self._cam.start()
 
@@ -164,85 +285,68 @@ class FCWWindow(tk.Tk):
         return (time.perf_counter_ns() - t0) / 1e6
 
     def _tick(self):
-        if self._stop:
-            return
-        frame = None
-        age_ms = 0.0
-        m = self._mode.get()
-        if m == "video" and self._cap is not None:
-            ok, f = self._cap.read()
+        if self._stop:return
+        now=time.monotonic()
+        mode=self._mode.get()
+        sample=None
+        if mode=="video" and self._cap is not None and now>=self._next_video:
+            fps=self._cap.get(cv2.CAP_PROP_FPS)
+            self._next_video=now+1/max(1,min(120,fps if fps>0 else 25))
+            ok,frame=self._cap.read()
             if not ok:
-                self._cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                ok, f = self._cap.read()
-            if ok:
-                frame = f
+                self._cap.set(cv2.CAP_PROP_POS_FRAMES,0)
+                ok,frame=self._cap.read()
+            if ok:sample=(cv2.cvtColor(frame,cv2.COLOR_BGR2RGB),fps,now)
         elif self._cam is not None:
-            sample = self._cam.latest()
-            if sample is not None:
-                image, camera_fps, ts = sample
-                f = cv2.cvtColor(__import__('numpy').asarray(image), cv2.COLOR_RGB2BGR)
-                age_ms = (time.monotonic() - ts) * 1000.0
-                if age_ms <= DEFAULTS["stale_ms"]:
-                    frame = f
-
-        if frame is not None and self._model is not None:
-            t0 = time.perf_counter_ns()
-            results = self._model.predict(
-                frame, conf=DEFAULTS["conf_thr"], device=self._device, verbose=False
-            )
-            infer_ms = (time.perf_counter_ns() - t0) / 1e6
-            vis = frame.copy()
-            h, w = vis.shape[:2]
-            boxes_xyxy = []
-            for r in results:
-                for b in r.boxes:
-                    x1, y1, x2, y2 = map(int, b.xyxy[0].tolist())
-                    conf = float(b.conf[0])
-                    cls_id = int(b.cls[0])
-                    label = self._model.names.get(cls_id, str(cls_id))
-                    boxes_xyxy.append((x1, y1, x2, y2))
-                    cv2.rectangle(vis, (x1, y1), (x2, y2), (0, 200, 255), 2)
-                    cv2.putText(
-                        vis,
-                        f"{label} {conf:.2f}",
-                        (x1, max(18, y1 - 6)),
-                        cv2.FONT_HERSHEY_SIMPLEX,
-                        0.55,
-                        (0, 200, 255),
-                        2,
-                    )
-
-            stm32_dist = self._fetch_stm32_dist_cm() if m == "real" else None
-            state, in_zone = evaluate_fcw_risk(boxes_xyxy, w, h, stm32_dist_cm=stm32_dist)
-            proc_fps = 1000.0 / max(1.0, infer_ms)
-            lat_ms = self._send_cyd_warning(state if age_ms + infer_ms <= 600 else "CLEAR") if m == "real" else 0.0
-            self._logger.log(
-                mode=m,
-                proc_fps=proc_fps,
-                infer_ms=infer_ms,
-                frame_age_ms=age_ms,
-                http_latency_ms=lat_ms,
-                conn_state=(self._network_error or "ACK") if m == "real" else "LOCAL_TEST",
-                warn_state=state,
-                use_cuda=self._use_cuda,
-            )
-            self._status.config(
-                text=f"Mode: {m} | Dev: {self._device} | FCW: {state} (zone={in_zone}) | FPS: {proc_fps:.1f} | {infer_ms:.1f} ms"
-            )
-            rgb = cv2.cvtColor(cv2.resize(vis, (880, 500)), cv2.COLOR_BGR2RGB)
-            img = ImageTk.PhotoImage(Image.fromarray(rgb))
-            self._canvas.configure(image=img)
-            self._canvas.image = img
-        else:
-            if m == "real": self._send_cyd_warning("CLEAR")
-            self._status.config(text=f"Mode: {m} | Cho du lieu camera/video...")
-
-        self.after(20, self._tick)
+            from queue import Empty
+            while True:
+                try:
+                    kind,value=self._cam.events.get_nowait()
+                    if kind=="cyd_ip":DEFAULTS["cyd_host"]=value
+                except Empty:break
+            packet=self._cam.latest()
+            if packet is not None:
+                image,fps,stamp=packet
+                sample=(np.asarray(image),fps,stamp)
+        if sample is not None:
+            rgb,self._cam_fps,stamp=sample
+            self._last_input_at=stamp
+            self._raw=rgb
+            self._worker.submit(rgb,source=(self._epoch,stamp))
+        result,error=self._worker.snapshot()
+        valid=result is not None and result[0][0]==self._epoch and (mode=="image" or 0<=now-result[0][1]<=.6)
+        if valid and result is not self._last_result:
+            self._last_result=result
+            self._times=[t for t in self._times if now-t<=2]+[now]
+            self._redraw()
+        elif not valid:
+            self._last_result=None
+            if sample is not None:self._redraw()
+        if mode in ("real","screen_cam") and now-self._last_input_at>.6:
+            self._raw=self._last_result=None
+            self._redraw()
+        rate=(len(self._times)-1)/(self._times[-1]-self._times[0]) if len(self._times)>1 and now-self._times[-1]<1 else 0.
+        if now-self._last_poll>=.25:
+            self._last_poll=now
+            self._dist=self._fetch_stm32_dist_cm() if mode=="real" else None
+            state="CLEAR";count=0
+            if valid:
+                h,w=result[1].shape[:2]
+                # Sign recognition is presentation only, not an obstacle warning.
+                boxes=[d["xyxy"] for d in result[2] if label_info(str(d["label"]))[0] in ("car","person")]
+                state,count=evaluate_fcw_risk(boxes,w,h,self._dist)
+            if mode=="real" and (not valid or time.monotonic()-result[0][1]>.6):state="CLEAR"
+            lat=self._send_cyd_warning(state) if mode=="real" else None
+            self._status.configure(text=f"Mode: {mode} | FPS nhận: {self._cam_fps:.1f} | YOLO FPS: {rate:.1f} | "+(f"{result[4]} | {result[3]:.1f} ms" if valid else error or "Chờ ảnh / YOLO"))
+            self._detail.configure(text=f"FCW: {state} | Vùng nguy cơ: {count} | Radar: "+(f"{self._dist:.1f} cm" if self._dist is not None else "--")+" | "+(self._network_error or ("CYD" if mode=="real" else "LOCAL TEST")))
+            self._logger.log(mode=mode,cam_fps=self._cam_fps,proc_fps=rate,infer_ms=result[3] if valid else None,frame_age_ms=max(0,(time.monotonic()-result[0][1])*1000) if valid else None,http_latency_ms=lat,conn_state=self._network_error or ("ACK" if mode=="real" else "LOCAL_TEST"),warn_state=state,use_cuda=self._use_cuda)
+        self.after(30,self._tick)
 
     def _on_close(self):
         self._stop = True
         if self._last_real: self._send_cyd_warning("CLEAR")
         self._release_sources()
+        self._worker.stop()
         self._model = None
         gc.collect()
         if self._use_cuda:
