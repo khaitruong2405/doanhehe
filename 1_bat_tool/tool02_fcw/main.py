@@ -337,18 +337,23 @@ class FCWWindow(tk.Tk):
             fresh_net=mode=="real" and net[0]==self._epoch and now-net[3]<1
             self._dist=net[1] if fresh_net else None
             self._network_error=net[2] if fresh_net else ("WAIT ACK" if mode=="real" else "")
-            state="CLEAR";count=0
+            state="UNKNOWN";count=0
             if valid:
                 h,w=result[1].shape[:2]
                 # Sign recognition is presentation only, not an obstacle warning.
                 boxes=[d["xyxy"] for d in result[2] if label_info(str(d["label"]))[0] in ("car","person")]
-                state,count=evaluate_fcw_risk(boxes,w,h,self._dist)
-            if mode=="real" and (not valid or time.monotonic()-result[0][1]>.6):state="CLEAR"
+                state,count=evaluate_fcw_risk(boxes,w,h,None)
+            if mode=="real" and (not valid or time.monotonic()-result[0][1]>.6):state="UNKNOWN"
             if mode=="real":
                 self._net.submit(DEFAULTS["cyd_host"],self._epoch,result[0][1] if valid else 0.,state)
+            vision_state=state
+            source="VISION_TEST" if mode!="real" else "WAIT_DATA"
+            if mode=="real":
+                state=net[5] if fresh_net else "UNKNOWN"
+                source=net[6] if fresh_net else "WAIT_DATA"
             lat=net[4] if fresh_net else None
             self._status.configure(text=f'Mode: {mode} | FPS nhận: {self._cam_fps:.1f} | YOLO FPS: {rate:.1f} | {self._imgsz} / {"FP16" if self._half else "FP32"} | '+(f"{result[4]} | {result[3]:.1f} ms" if valid else error or "Chờ ảnh / YOLO"))
-            self._detail.configure(text=f"FCW: {state} | Vùng nguy cơ: {count} | Radar: "+(f"{self._dist:.1f} cm" if self._dist is not None else "--")+" | "+(self._network_error or ("CYD" if mode=="real" else "LOCAL TEST")))
+            self._detail.configure(text=f"FCW: {state} ({source}) | YOLO: {vision_state} | Vùng nguy cơ: {count} | Radar: "+(f"{self._dist:.1f} cm" if self._dist is not None else "--")+" | "+(self._network_error or ("CYD" if mode=="real" else "LOCAL TEST")))
             self._logger.log(mode=mode,cam_fps=self._cam_fps,proc_fps=rate,infer_ms=result[3] if valid else None,frame_age_ms=max(0,(time.monotonic()-result[0][1])*1000) if valid else None,http_latency_ms=lat,conn_state=self._network_error or ("ACK" if mode=="real" else "LOCAL_TEST"),warn_state=state,use_cuda=self._use_cuda)
         self.after(30,self._tick)
 

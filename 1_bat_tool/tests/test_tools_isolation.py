@@ -65,3 +65,21 @@ class TestToolsIsolation(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFCWFusion(unittest.TestCase):
+    def test_radar_only(self):
+        from tool02_fcw.risk import fuse
+        self.assertEqual(fuse("SAFE",29),("WARNING","RADAR"))
+        self.assertEqual(fuse("UNKNOWN",29),("WARNING","RADAR"))
+    def test_both(self):
+        from tool02_fcw.risk import fuse
+        self.assertEqual(fuse("WARNING",29),("DANGER","VISION+RADAR"))
+    def test_unknown(self):
+        from tool02_fcw.risk import fuse
+        self.assertEqual(fuse("SAFE")[0],"UNKNOWN")
+        self.assertEqual(fuse("UNKNOWN",100)[0],"UNKNOWN")
+    def test_clear(self):
+        from tool02_fcw.risk import fuse
+        self.assertEqual(fuse("SAFE",100)[0],"SAFE")
+        self.assertEqual(fuse("SAFE",radar_clear=True)[0],"SAFE")
