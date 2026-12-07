@@ -106,6 +106,7 @@ void gateway_drive_mode_changed(bool manual) {
     portENTER_CRITICAL(&state_lock);
     if (manual != s_mode_manual) {
         s_mode_manual = manual;
+        if (manual) s_user_requested_auto=false;
         if (!manual) { ++s_auto_epoch; s_auto_entered_ms=(uint32_t)(esp_timer_get_time()/1000ULL); }
         s_test_session=0; s_test_seen_active=false;
         s_lane_enabled=false; s_lane_left=0; s_lane_right=0;
@@ -291,8 +292,8 @@ static esp_err_t status_handler(httpd_req_t *req) {
              snap.ecu_online ? "true" : "false", snap.radar_clear ? "true" : "false",
              snap.dist_fl, snap.dist_fr, snap.dist_fc,
              (unsigned long)snap.rx_frames, (unsigned long)snap.invalid_frames,
-             requested_auto ? "AUTO" : "MANUAL",
-             requested_auto ? (effective_manual ? "AUTO_SAFETY_STOP" : (lane_fresh ? "AUTO_COMMAND_FRESH" : "AUTO_WAIT_GUIDANCE")) : "MANUAL",
+             !effective_manual && requested_auto ? "AUTO" : "MANUAL",
+             !effective_manual && requested_auto ? (lane_fresh ? "AUTO_COMMAND_FRESH" : "AUTO_WAIT_GUIDANCE") : "MANUAL",
              auto_stop_reason, (unsigned)snap.aeb_test_state, (unsigned)snap.aeb_test_detail,
              (unsigned)snap.aeb_test_pwm, snap.ecu_online && snap.aeb_test_ms && ttc_now-snap.aeb_test_ms<=350U?"true":"false",
              snap.aeb_ttc_actuation?"true":"false", snap.applied_left, snap.applied_right,
@@ -1082,7 +1083,7 @@ void gateway_auto_watchdog_check(void) {
                    snap.aeb_test_state==5U ? "AUTO_WATCHDOG" : "TEST_STOP";
         }
         if (reason) {
-            s_test_session=0; s_auto_stop_reason=reason;
+            s_test_session=0; s_user_requested_auto=false; s_auto_stop_reason=reason;
         } else if (now-s_test_tx_ms >= 100U) {
             s_test_tx_ms=now; send_keep=true;
         }
