@@ -23,6 +23,7 @@ from adas_core.perf_logger import PerfCsvLogger
 from tool_camera import Camera
 from adas_core.tool_protocol import pairing_key, exchange
 from .network import FCWNetwork
+from .screen import gallery_paths, load_points, save_points, rectify, validate_points
 
 
 MODEL_PATH = Path(__file__).resolve().parents[1] / "hieu_chinh_va_day_lai/yolo/Model/autonomous_vehicle.pt"
@@ -73,6 +74,11 @@ class FCWWindow(tk.Tk):
         self._stop = False
         self._mode = tk.StringVar(value="real")
         self._video_path = ""
+        self._gallery = []
+        self._gallery_index = 0
+        self._screen_original = None
+        self._screen_config = Path(__file__).resolve().parents[2] / 'data_chay/fcw_screen.local.json'
+        self._screen_points = load_points(self._screen_config)
         self._cap = None
         self._cam = None
         self._device = select_device()
@@ -144,6 +150,20 @@ class FCWWindow(tk.Tk):
         self._filter=tk.StringVar(value="all")
         for key,title in (("all","Tất cả"),("car","Ô tô"),("person","Người"),("sign","Biển báo")):
             tk.Radiobutton(filters,text=title,variable=self._filter,value=key,command=self._redraw,bg="#212121",fg="#ececec",selectcolor="#303030",activebackground="#303030",activeforeground="white").pack(side="left")
+        tools=tk.Frame(foot,bg="#212121")
+        tools.pack(fill="x")
+        self._gallery_label=tk.Label(tools,text="",bg="#212121",fg="white",width=24,anchor="w")
+        self._gallery_label.pack(side="left",padx=3)
+        self._local_buttons={}
+        for key,label,fn in (
+            ("gallery","Thư mục ảnh",self._pick_gallery),
+            ("prev","Ảnh trước",lambda:self._step_image(-1)),
+            ("next","Ảnh sau",lambda:self._step_image(1)),
+            ("calibrate","4 góc màn hình",self._calibrate_screen),
+            ("reset","Reset phối cảnh",self._reset_screen)):
+            b=tk.Button(tools,text=label,command=fn)
+            b.pack(side="left",padx=2)
+            self._local_buttons[key]=b
         self._canvas=tk.Canvas(self,bg="#111111",highlightthickness=0)
         self._canvas.pack(fill="both",expand=True,padx=6,pady=4)
         self._image_item=self._canvas.create_image(0,0,anchor="nw")
@@ -167,6 +187,13 @@ class FCWWindow(tk.Tk):
         for k,c in self._buttons.items():
             active=k==self._mode.get() or k==self._view or (k=="detect" and self._overlay) or (k=="risk" and self._zone)
             c.configure(bg="#2563eb" if active else "#303030")
+        mode=self._mode.get()
+        for key in ("prev","next"):
+            self._local_buttons[key].configure(state="normal" if mode=="image" and len(self._gallery)>1 else "disabled")
+        for key in ("calibrate","reset"):
+            self._local_buttons[key].configure(state="normal" if mode=="screen_cam" else "disabled")
+        self._gallery_label.configure(text=(f"{self._gallery_index+1}/{len(self._gallery)} {self._gallery[self._gallery_index].name}" if mode=="image" and self._gallery else
+            ("Phối cảnh: ON" if self._screen_points else "Phối cảnh: OFF") if mode=="screen_cam" else ""))
 
     def _set_view(self,key):
         self._view=key
@@ -186,14 +213,96 @@ class FCWWindow(tk.Tk):
     def _pick_image(self):
         path=filedialog.askopenfilename(filetypes=[("Ảnh","*.jpg *.jpeg *.png *.bmp *.webp")])
         if not path:return
+        p=Path(path)
+        self._open_gallery(p.parent,p)
+
+    def _pick_gallery(self):
+        root=Path(__file__).resolve().parents[2]/"data_chay/anh_mau_yolo"
+        folder=filedialog.askdirectory(initialdir=str(root))
+        if folder:self._open_gallery(folder)
+
+    def _open_gallery(self, folder, selected=None):
+        try:paths=gallery_paths(folder)
+        except OSError as exc:
+            messagebox.showerror("Gallery",str(exc));return
+        if not paths:
+            messagebox.showinfo("Gallery","Không có ảnh trong thư mục")
+            return
+        self._gallery=paths
+        self._gallery_index=paths.index(selected) if selected in paths else 0
+        self._show_gallery_image()
+
+    def _step_image(self, delta):
+        if self._mode.get()!="image" or not self._gallery:return
+        self._gallery_index=(self._gallery_index+delta)%len(self._gallery)
+        self._show_gallery_image()
+
+    def _show_gallery_image(self):
+        path=self._gallery[self._gallery_index]
+        self._mode.set("image")
+        self._on_mode_change()
         try:
             with Image.open(path) as im: rgb=np.asarray(im.convert("RGB")).copy()
         except Exception as exc:
             messagebox.showerror("Ảnh mẫu",str(exc));return
-        self._mode.set("image")
-        self._on_mode_change()
         self._raw=rgb
+        self._redraw()
         self._worker.submit(rgb,source=(self._epoch,time.monotonic()))
+
+    def _invalidate_screen(self):
+        self._epoch+=1
+        self._worker.discard_pending()
+        self._last_result=self._raw=self._shown=None
+        self._refresh_buttons()
+        self._redraw()
+
+    def _reset_screen(self):
+        if self._mode.get()!="screen_cam":return
+        try:self._screen_config.unlink(missing_ok=True)
+        except OSError as exc:
+            messagebox.showerror("Reset",str(exc));return
+        self._screen_points=None
+        self._invalidate_screen()
+
+    def _calibrate_screen(self):
+        if self._mode.get()!="screen_cam" or self._screen_original is None or time.monotonic()-self._last_input_at>.6:
+            messagebox.showinfo("Phối cảnh","Chờ ảnh camera màn hình hợp lệ")
+            return
+        rgb=self._screen_original.copy()
+        im=Image.fromarray(rgb)
+        im.thumbnail((min(900,max(200,self.winfo_screenwidth()-100)),min(650,max(150,self.winfo_screenheight()-200))))
+        w,h=im.size
+        if min(w,h)<2:return
+        dlg=tk.Toplevel(self);dlg.title("Chọn 4 góc: TL → TR → BR → BL")
+        dlg.transient(self);dlg.grab_set()
+        tk.Label(dlg,text="Chọn trên trái → trên phải → dưới phải → dưới trái").pack()
+        cv=tk.Canvas(dlg,width=w,height=h,highlightthickness=0)
+        cv.pack()
+        photo=ImageTk.PhotoImage(im,master=dlg)
+        cv.create_image(0,0,image=photo,anchor="nw")
+        points=[]
+        def click(e):
+            if len(points)>=4 or not (0<=e.x<w and 0<=e.y<h):return
+            points.append([e.x/(w-1),e.y/(h-1)])
+            cv.create_oval(e.x-4,e.y-4,e.x+4,e.y+4,fill="lime",tags="points")
+            cv.create_text(e.x+10,e.y+10,text=str(len(points)),fill="yellow",tags="points")
+        def reset():
+            points.clear();cv.delete("points")
+        def apply():
+            try:
+                p=validate_points(points).tolist()
+                save_points(self._screen_config,p)
+            except (ValueError,OSError) as exc:
+                messagebox.showerror("Phối cảnh",str(exc),parent=dlg);return
+            self._screen_points=p
+            self._invalidate_screen()
+            dlg.destroy()
+        cv.bind("<Button-1>",click)
+        bar=tk.Frame(dlg);bar.pack()
+        tk.Button(bar,text="Chọn lại",command=reset).pack(side="left")
+        tk.Button(bar,text="Lưu và áp dụng",command=apply).pack(side="left")
+        tk.Button(bar,text="Hủy",command=dlg.destroy).pack(side="left")
+        self.wait_window(dlg)
 
     def _save_image(self):
         if self._shown is None:return
@@ -202,6 +311,7 @@ class FCWWindow(tk.Tk):
 
     def _redraw(self):
         if self._raw is None:
+            self._shown=None
             self._canvas.itemconfigure(self._image_item,image="")
             return
         result=self._last_result
@@ -248,6 +358,7 @@ class FCWWindow(tk.Tk):
         self._epoch += 1
         self._worker.discard_pending()
         self._raw = self._shown = self._last_result = None
+        self._screen_original = None
         self._times = []
         self._cam_fps = 0.
         self._last_input_at = 0.
@@ -316,6 +427,9 @@ class FCWWindow(tk.Tk):
         if sample is not None:
             rgb,self._cam_fps,stamp=sample
             self._last_input_at=stamp
+            if mode=="screen_cam":
+                self._screen_original=rgb.copy()
+                if self._screen_points is not None:rgb=rectify(rgb,self._screen_points)
             self._raw=rgb
             self._worker.submit(rgb,source=(self._epoch,stamp))
         result,error=self._worker.snapshot()
@@ -328,7 +442,7 @@ class FCWWindow(tk.Tk):
             self._last_result=None
             if sample is not None:self._redraw()
         if mode in ("real","screen_cam") and now-self._last_input_at>.6:
-            self._raw=self._last_result=None
+            self._raw=self._last_result=self._screen_original=None
             self._redraw()
         rate=self._worker.throughput()
         if now-self._last_poll>=.25:
