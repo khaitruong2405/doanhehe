@@ -22,6 +22,7 @@ from hieu_chinh_va_day_lai.yolo.yolo_panel import label_info
 from adas_core.perf_logger import PerfCsvLogger
 from tool_camera import Camera
 from adas_core.tool_protocol import pairing_key, exchange
+from .network import FCWNetwork
 
 
 MODEL_PATH = Path(__file__).resolve().parents[1] / "hieu_chinh_va_day_lai/yolo/Model/autonomous_vehicle.pt"
@@ -149,7 +150,11 @@ class FCWWindow(tk.Tk):
         self._canvas.bind("<Configure>",lambda e:self._redraw())
         self.protocol("WM_DELETE_WINDOW",self._on_close)
         self.bind("<Escape>",lambda e:self._on_close())
-        self._worker=YoloWorker(MODEL_PATH,conf=DEFAULTS["conf_thr"])
+        self._imgsz=int(os.environ.get('FCW_IMGSZ','320'))
+        if self._imgsz not in (256,320,640): raise ValueError('FCW_IMGSZ must be 256, 320 or 640')
+        self._half=self._use_cuda and os.environ.get('FCW_HALF','0')=='1'
+        self._worker=YoloWorker(MODEL_PATH,conf=DEFAULTS['conf_thr'],imgsz=self._imgsz,half=self._half)
+        self._net=FCWNetwork()
         self._on_mode_change()
         self.after(30,self._tick)
 
@@ -238,7 +243,7 @@ class FCWWindow(tk.Tk):
 
     def _on_mode_change(self):
         if self._last_real:
-            self._send_cyd_warning('CLEAR')
+            self._net.clear(DEFAULTS['cyd_host'],self._epoch+1)
         self._release_sources()
         self._epoch += 1
         self._worker.discard_pending()
@@ -325,10 +330,13 @@ class FCWWindow(tk.Tk):
         if mode in ("real","screen_cam") and now-self._last_input_at>.6:
             self._raw=self._last_result=None
             self._redraw()
-        rate=(len(self._times)-1)/(self._times[-1]-self._times[0]) if len(self._times)>1 and now-self._times[-1]<1 else 0.
+        rate=self._worker.throughput()
         if now-self._last_poll>=.25:
             self._last_poll=now
-            self._dist=self._fetch_stm32_dist_cm() if mode=="real" else None
+            net=self._net.snapshot()
+            fresh_net=mode=="real" and net[0]==self._epoch and now-net[3]<1
+            self._dist=net[1] if fresh_net else None
+            self._network_error=net[2] if fresh_net else ("WAIT ACK" if mode=="real" else "")
             state="CLEAR";count=0
             if valid:
                 h,w=result[1].shape[:2]
@@ -336,15 +344,17 @@ class FCWWindow(tk.Tk):
                 boxes=[d["xyxy"] for d in result[2] if label_info(str(d["label"]))[0] in ("car","person")]
                 state,count=evaluate_fcw_risk(boxes,w,h,self._dist)
             if mode=="real" and (not valid or time.monotonic()-result[0][1]>.6):state="CLEAR"
-            lat=self._send_cyd_warning(state) if mode=="real" else None
-            self._status.configure(text=f"Mode: {mode} | FPS nhận: {self._cam_fps:.1f} | YOLO FPS: {rate:.1f} | "+(f"{result[4]} | {result[3]:.1f} ms" if valid else error or "Chờ ảnh / YOLO"))
+            if mode=="real":
+                self._net.submit(DEFAULTS["cyd_host"],self._epoch,result[0][1] if valid else 0.,state)
+            lat=net[4] if fresh_net else None
+            self._status.configure(text=f'Mode: {mode} | FPS nhận: {self._cam_fps:.1f} | YOLO FPS: {rate:.1f} | {self._imgsz} / {"FP16" if self._half else "FP32"} | '+(f"{result[4]} | {result[3]:.1f} ms" if valid else error or "Chờ ảnh / YOLO"))
             self._detail.configure(text=f"FCW: {state} | Vùng nguy cơ: {count} | Radar: "+(f"{self._dist:.1f} cm" if self._dist is not None else "--")+" | "+(self._network_error or ("CYD" if mode=="real" else "LOCAL TEST")))
             self._logger.log(mode=mode,cam_fps=self._cam_fps,proc_fps=rate,infer_ms=result[3] if valid else None,frame_age_ms=max(0,(time.monotonic()-result[0][1])*1000) if valid else None,http_latency_ms=lat,conn_state=self._network_error or ("ACK" if mode=="real" else "LOCAL_TEST"),warn_state=state,use_cuda=self._use_cuda)
         self.after(30,self._tick)
 
     def _on_close(self):
         self._stop = True
-        if self._last_real: self._send_cyd_warning("CLEAR")
+        self._net.close(DEFAULTS["cyd_host"] if self._last_real else None,self._epoch+1)
         self._release_sources()
         self._worker.stop()
         self._model = None

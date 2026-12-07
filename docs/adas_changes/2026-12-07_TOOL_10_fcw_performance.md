@@ -1,0 +1,3 @@
+# FCW performance
+
+Default FCW profile 320 FP32 (provisional; override FCW_IMGSZ and FCW_HALF). Worker completion timestamps measure actual throughput, not UI polling. HTTP isolated in latest-only worker; stale results clear warnings. Offline benchmark uses identical 320x240 frames, warmup and synchronized CUDA timings; detection counts/confidence are not accuracy metrics. Compare 640 FP32, 320 FP32, 320 FP16, 256 FP16; FP16 optional, no guaranteed speedup on MX330. Run from 1_bat_tool with py -3.11 -m tool02_fcw.benchmark VIDEO. No firmware or LDW changes. FCW HTTP 404 still requires firmware endpoint verification; no generic alert fallback. Hardware benchmark not executed remotely.

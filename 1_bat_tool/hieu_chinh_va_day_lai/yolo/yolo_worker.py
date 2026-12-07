@@ -2,12 +2,16 @@
 import threading
 import time
 from pathlib import Path
+from collections import deque
 
 
 class YoloWorker:
-    def __init__(self, model_path: str | Path, conf: float = 0.30):
+    def __init__(self, model_path: str | Path, conf: float = 0.30, *, imgsz=None, half=False):
         self.model_path = str(model_path)
         self.conf = float(conf)
+        self.imgsz=imgsz
+        self.half=bool(half)
+        self._completed=deque(maxlen=512)
         self._lock = threading.Condition()
         self._pending = None
         self._result = None
@@ -40,6 +44,12 @@ class YoloWorker:
         with self._lock:
             return self._result, self._error
 
+    def throughput(self):
+        now=time.monotonic()
+        with self._lock:
+            times=[t for t in self._completed if now-t<=2.0]
+        return (len(times)-1)/(times[-1]-times[0]) if len(times)>1 else 0.0
+
     def stop(self):
         with self._lock:
             self._stopping = True
@@ -69,7 +79,10 @@ class YoloWorker:
                 self._pending = None
             t0 = time.monotonic()
             try:
-                res = model.predict(frame[:, :, ::-1].copy(), conf=self.conf, device=device, verbose=False)
+                options=dict(conf=self.conf,device=device,verbose=False)
+                if self.imgsz is not None: options['imgsz']=self.imgsz
+                if self.half and device==0: options['half']=True
+                res = model.predict(frame[:, :, ::-1].copy(), **options)
                 dets = []
                 if res:
                     r0 = res[0]
@@ -82,6 +95,7 @@ class YoloWorker:
                             "xyxy": [int(v) for v in b.xyxy[0].tolist()],
                         })
                 with self._lock:
+                    self._completed.append(time.monotonic())
                     self._detections = dets
                     self._ms = (time.monotonic() - t0) * 1000.0
                     self._result = (source, frame, dets, self._ms, self._device)
