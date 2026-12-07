@@ -8,8 +8,9 @@ Legacy RDIAG kind=0 live unchanged. During isolation kind=1 slots carry tagged s
 
 Build from repository root with arm-none-eabi-gcc in PATH:
   python firmware/ADAS/tests/aeb_host_20261207/build_stm32.py --ttc 1 --isolation 1 --output firmware/ADAS/Debug/ADAS_isolation.elf
-Flash ELF over ST-LINK only after tests/build pass. Start read-only capture before resetting F103, with motor supply disconnected and fixed targets, sensors installed unchanged:
-  python firmware/ADAS/tests/aeb_host_20261207/radar_isolation.py 192.168.1.196 --out radar_isolation.csv
+Flash ELF over ST-LINK only after tests/build pass. With motor supply disconnected and targets unchanged, RESET F103 first, wait 3 seconds for old CYD cached rows to expire, then promptly launch read-only capture during the 15 s warmup. Do not reset after launch:
+  python firmware/ADAS/tests/aeb_host_20261207/radar_isolation.py 192.168.1.196
+Default CSV and summary directory: data_chay/du_lieu_kiem_thu/radar_isolation/. Startup gate requires all three fresh early-boot live snapshots, no tagged rows, and valid zero PWM. If gate is missed or tick regresses, stop with incomplete CSV rather than mix sessions. Existing firmware is unchanged by this logger fix.
 Restore explicitly:
   python firmware/ADAS/tests/aeb_host_20261207/build_stm32.py --ttc 1 --isolation 0 --output firmware/ADAS/Debug/ADAS_normal.elf
 Flash normal ELF and verify stopped state, sensor data and STOP before any further powered tests. Compare per-sensor valid/outside percentages and actual counts, echo widths, and no-rise/no-fall between isolated and ALL modes; no hardware result is asserted. A difference supports interaction/crosstalk hypothesis but cannot alone exclude power/geometry/timing. No observed difference does not prove hardware damage. Host and CI results must be checked on exact commit before flashing.

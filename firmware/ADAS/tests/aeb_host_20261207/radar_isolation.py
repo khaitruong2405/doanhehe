@@ -2,6 +2,7 @@
 """Read-only four-mode radar bench capture; legacy CYD RDIAG transport."""
 import argparse
 import csv
+from datetime import datetime
 import ipaddress
 import json
 import time
@@ -46,16 +47,44 @@ def summary(d):
         "other_invalid":other, "valid_pct":round(d["valid"]*100/n,2) if n else "",
         "outside_pct":round(d["outside"]*100/n,2) if n else ""}
 
+def default_output():
+    root = Path(__file__).resolve().parents[4]
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    return root / "data_chay" / "du_lieu_kiem_thu" / "radar_isolation" / f"radar_isolation_{stamp}.csv"
+
+def startup_ready(data):
+    """Require fresh early-boot live rows before accepting any tagged session."""
+    if not data.get("ecu_online") or not data.get("aeb_test_valid"):
+        return False
+    if data.get("applied_left") != 0 or data.get("applied_right") != 0:
+        return False
+    try:
+        live, tagged = data["radar_diag"]
+        if len(live) != 3 or len(tagged) != 3:
+            return False
+        if any(decode(i, row) is not None for i, row in enumerate(tagged)):
+            return False
+        if any(not isinstance(row, list) or len(row) != 13 or
+               row[0] != 0 or row[1] != 0 or type(row[2]) is not int
+               for row in live):
+            return False
+        ticks = [row[2] for row in live]
+        return 0 < min(ticks) <= max(ticks) < 15000 and max(ticks)-min(ticks) <= 1200
+    except (KeyError, TypeError, ValueError, IndexError):
+        return False
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("ip")
-    p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--out",type=Path,default=None,help="Default: repository data_chay/du_lieu_kiem_thu/radar_isolation/<timestamp>.csv")
     p.add_argument("--timeout",type=float,default=300)
     p.add_argument("--interval",type=float,default=.2)
     a=p.parse_args()
     ip=ipaddress.IPv4Address(a.ip)
     if not ip.is_private or ip.is_loopback or a.interval<.2 or a.timeout<=0:
         p.error("local IPv4, interval >=0.2, positive timeout required")
+    a.out = a.out if a.out is not None else default_output()
+    a.out.parent.mkdir(parents=True,exist_ok=True)
     sum_path=a.out.with_suffix(".summary.csv")
     if sum_path.exists():
         p.error("summary already exists")
@@ -67,6 +96,9 @@ def main():
     seen_live=set()
     last_tick={}
     begin=time.monotonic()
+    armed=False
+    print("Output:",a.out,flush=True)
+    print("Waiting for fresh boot warmup. Reset F103 BEFORE launch; do not reset during capture.",flush=True)
     with a.out.open("x",newline="",encoding="utf-8") as f:
         writer=csv.DictWriter(f,fieldnames=keys)
         writer.writeheader()
@@ -79,6 +111,12 @@ def main():
                     raise ValueError("ECU offline")
                 if data.get("aeb_test_valid") and (data.get("applied_left")!=0 or data.get("applied_right")!=0):
                     raise RuntimeError("NONZERO PWM: disconnect motor supply immediately")
+                if not armed:
+                    if startup_ready(data):
+                        armed=True
+                        print("Fresh boot warmup confirmed; do not reset F103.",flush=True)
+                    else:
+                        raise ValueError("waiting for fresh boot warmup (reset before launching)")
                 for i,row in enumerate(data["radar_diag"][1]):
                     d=decode(i,row)
                     if d is None or d["stage"]!=expected:
@@ -90,7 +128,9 @@ def main():
                     if (expected,i) not in seen_live:
                         continue
                     if d["tick_ms"]<last_tick.get(i,0):
-                        raise RuntimeError("STM32 tick regressed; restart full capture")
+                        writer.writerow({"pc_s":round(t-begin,3),"error":
+                            f"STM32 tick regressed: {SENSORS[i]} {last_tick[i]} -> {d['tick_ms']}"})
+                        raise RuntimeError("STM32 tick regressed; reset F103, wait 3 seconds, start new capture")
                     last_tick[i]=d["tick_ms"]
                     live=data["radar_diag"][0][i]
                     # The legacy live age belongs to a different frame; do not
@@ -112,6 +152,8 @@ def main():
             except (OSError,ValueError,KeyError,TypeError,IndexError) as e:
                 writer.writerow({"pc_s":round(t-begin,3),"error":str(e)})
             f.flush()
+            if not armed and time.monotonic()-begin>=20:
+                raise SystemExit("INCOMPLETE: no early boot warmup observed; reset F103, wait 3 seconds, launch promptly. Raw CSV preserved.")
             time.sleep(max(0,a.interval-(time.monotonic()-t)))
     if expected!=5:
         raise SystemExit(f"INCOMPLETE: {expected-1}/4 modes; raw CSV preserved; no summary")

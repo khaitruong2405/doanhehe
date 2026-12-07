@@ -1,5 +1,5 @@
 import unittest
-from radar_isolation import TAG, FINAL, decode, summary
+from radar_isolation import TAG, FINAL, decode, summary, startup_ready, default_output
 
 class TestIsolation(unittest.TestCase):
     def test_modes_and_counters(self):
@@ -16,6 +16,27 @@ class TestIsolation(unittest.TestCase):
         self.assertIsNone(decode(0,[1,1]+[0]*11))
         self.assertIsNone(decode(0,[TAG|2,1]+[0]*11))
         self.assertIsNone(decode(0,None))
+    def test_startup_requires_fresh_untagged_warmup(self):
+        live=[[0,0,5000+i*100]+[0]*10 for i in range(3)]
+        data={"ecu_online":True,"aeb_test_valid":True,"applied_left":0,
+              "applied_right":0,"radar_diag":[live,[None]*3]}
+        self.assertTrue(startup_ready(data))
+        data["radar_diag"][1][0]=[TAG|1,1,17000]+[0]*10
+        self.assertFalse(startup_ready(data))
+        data["radar_diag"][1][0]=None
+        live[0][2]=22000
+        self.assertFalse(startup_ready(data))
+        live[0][2]=5000
+        data["aeb_test_valid"]=False
+        self.assertFalse(startup_ready(data))
+        data["aeb_test_valid"]=True
+        data["applied_left"]=1
+        self.assertFalse(startup_ready(data))
+    def test_default_output_directory(self):
+        p=default_output()
+        self.assertEqual(p.parent.parts[-3:],("data_chay","du_lieu_kiem_thu","radar_isolation"))
+        self.assertTrue(p.name.startswith("radar_isolation_"))
+        self.assertEqual(p.suffix,".csv")
     def test_inconsistent_counts(self):
         d=decode(0,[TAG|FINAL|1,1,100,999,999,401,5,47000,10,2,0,0,0])
         with self.assertRaises(ValueError): summary(d)
