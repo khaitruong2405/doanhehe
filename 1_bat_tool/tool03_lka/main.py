@@ -1,6 +1,7 @@
 """Tool 3 - LKA (Lane Keeping Assist): steering-only assist; Web CYD retains motion authority."""
 import http.client
 import json
+import os
 import sys
 import threading
 import time
@@ -229,12 +230,16 @@ class LKAWindow(tk.Tk):
         self.destroy()
 
     @staticmethod
-    def _post_assist(host, enabled, valid, trim):
-        cn = http.client.HTTPConnection(host, 80, timeout=0.25)
+    def _post_assist(host, enabled, valid, trim, adas_key=None, generation=0):
+        key = adas_key or os.environ.get("ADAS_KEY", "adas-cyd-2026")
+        cn = http.client.HTTPConnection(host, timeout=0.25)
         try:
-            body = json.dumps({"enabled": enabled, "valid": valid, "trim": trim})
+            payload = {"enabled": enabled, "valid": valid, "trim": trim}
+            if enabled:
+                payload["generation"] = int(generation)
+            body = json.dumps(payload)
             cn.request("POST", "/api/car/assist_trim", body,
-                       {"Content-Type": "application/json", "Connection": "close"})
+                       {"Content-Type": "application/json", "Connection": "close", "X-ADAS-Key": key})
             response = cn.getresponse()
             data = response.read(1024)
             if response.status != 200:

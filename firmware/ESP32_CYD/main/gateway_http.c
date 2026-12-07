@@ -934,6 +934,38 @@ static esp_err_t handle_alert_api(httpd_req_t *req) {
     return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid alert_id (1-8)");
 }
 
+static esp_err_t fcw_post_handler(httpd_req_t *req) {
+    char token[65];
+    if (!*GATEWAY_PAIRING_TOKEN ||
+        httpd_req_get_hdr_value_str(req, "X-ADAS-Key", token, sizeof(token)) != ESP_OK ||
+        strcmp(token, GATEWAY_PAIRING_TOKEN) != 0)
+        return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "Pairing required");
+    char buf[160];
+    if (req->content_len == 0 || req->content_len >= sizeof(buf))
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid FCW length");
+    size_t used = 0;
+    while (used < req->content_len) {
+        int n = httpd_req_recv(req, buf + used, req->content_len - used);
+        if (n <= 0) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Incomplete FCW");
+        used += (size_t)n;
+    }
+    buf[used] = '\0';
+    cJSON *root = cJSON_Parse(buf);
+    if (!root) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid JSON");
+    cJSON *st = cJSON_GetObjectItemCaseSensitive(root, "state");
+    cJSON *act = cJSON_GetObjectItemCaseSensitive(root, "active");
+    if (!cJSON_IsString(st) || !cJSON_IsBool(act)) {
+        cJSON_Delete(root);
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Expected state and active");
+    }
+    bool active = cJSON_IsTrue(act) &&
+                  (strcmp(st->valuestring, "WARNING") == 0 || strcmp(st->valuestring, "DANGER") == 0);
+    cJSON_Delete(root);
+    gateway_state_set_alert(active ? 2 : 0, active ? 1500 : 0);
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, "{\"ok\":true}");
+}
+
 static esp_err_t assist_trim_post_handler(httpd_req_t *req) {
     char token[65];
     if (!*GATEWAY_PAIRING_TOKEN ||
@@ -1044,7 +1076,11 @@ esp_err_t gateway_http_start(void) {
     httpd_uri_t u_assist = {.uri="/api/car/assist_trim", .method=HTTP_POST, .handler=assist_trim_post_handler};
     esp_err_t assist_err = httpd_register_uri_handler(server, &u_assist);
     if (assist_err != ESP_OK)
-        ESP_LOGE(TAG, "Murtaza assist HTTP registration failed: %s", esp_err_to_name(assist_err));
+        ESP_LOGE(TAG, "LKA assist HTTP registration failed: %s", esp_err_to_name(assist_err));
+    httpd_uri_t u_fcw = {.uri="/api/adas/fcw", .method=HTTP_POST, .handler=fcw_post_handler};
+    esp_err_t fcw_err = httpd_register_uri_handler(server, &u_fcw);
+    if (fcw_err != ESP_OK)
+        ESP_LOGW(TAG, "FCW HTTP registration failed: %s", esp_err_to_name(fcw_err));
     esp_err_t web_err=gateway_web_register(server);
     if (web_err != ESP_OK) ESP_LOGW(TAG,"Web camera or signals unavailable: %s",esp_err_to_name(web_err));
     ESP_LOGI(TAG,"CYD Web Dashboard + health service ready on port 80");

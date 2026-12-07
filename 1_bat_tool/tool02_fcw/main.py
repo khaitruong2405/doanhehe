@@ -2,6 +2,7 @@
 import gc
 import http.client
 import json
+import os
 import sys
 import time
 import tkinter as tk
@@ -73,6 +74,7 @@ class FCWWindow(tk.Tk):
         self._model = None
         self._logger = PerfCsvLogger("FCW")
         self._last_warn_sent = ""
+        self._adas_key = os.environ.get("ADAS_KEY", "adas-cyd-2026")
 
         top = tk.Frame(self)
         top.pack(fill="x", padx=8, pady=6)
@@ -129,6 +131,21 @@ class FCWWindow(tk.Tk):
             self._cam = Camera()
             self._cam.start()
 
+    def _fetch_stm32_dist_cm(self) -> float | None:
+        try:
+            conn = http.client.HTTPConnection(DEFAULTS["cyd_host"], 80, timeout=0.25)
+            conn.request("GET", "/api/car/status")
+            resp = conn.getresponse()
+            raw = resp.read()
+            conn.close()
+            if resp.status == 200:
+                data = json.loads(raw)
+                if data.get("ecu_online") and data.get("distance_cm") is not None:
+                    return float(data["distance_cm"])
+        except Exception:
+            pass
+        return None
+
     def _send_cyd_warning(self, state: str):
         if state == self._last_warn_sent:
             return 0.0
@@ -136,7 +153,12 @@ class FCWWindow(tk.Tk):
         try:
             conn = http.client.HTTPConnection(DEFAULTS["cyd_host"], 80, timeout=0.4)
             body = json.dumps({"tool": "FCW", "state": state, "active": state in ("WARNING", "DANGER")})
-            conn.request("POST", "/api/adas/fcw", body, {"Content-Type": "application/json"})
+            conn.request(
+                "POST",
+                "/api/adas/fcw",
+                body,
+                {"Content-Type": "application/json", "X-ADAS-Key": self._adas_key},
+            )
             conn.getresponse().read()
             conn.close()
             self._last_warn_sent = state
@@ -191,9 +213,10 @@ class FCWWindow(tk.Tk):
                         2,
                     )
 
-            state, in_zone = evaluate_fcw_risk(boxes_xyxy, w, h)
+            stm32_dist = self._fetch_stm32_dist_cm() if m == "real" else None
+            state, in_zone = evaluate_fcw_risk(boxes_xyxy, w, h, stm32_dist_cm=stm32_dist)
             proc_fps = 1000.0 / max(1.0, infer_ms)
-            lat_ms = self._send_cyd_warning(state) if m != "video" else 0.0
+            lat_ms = self._send_cyd_warning(state) if m == "real" else 0.0
             self._logger.log(
                 mode=m,
                 proc_fps=proc_fps,

@@ -1,0 +1,21 @@
+name: ADAS Tools Python Tests
+on:
+  push:
+    branches: ['refactor/ldw-fcw-lka-20261207']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tools-python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install test dependencies
+        run: python -m pip install --upgrade pip && pip install numpy opencv-python-headless pillow psutil
+      - name: Run Tool 1/2/3 & Mock CYD HTTP tests
+        working-directory: 1_bat_tool
+        run: python -m unittest tests.test_tools_isolation tests.test_cyd_protocol -v

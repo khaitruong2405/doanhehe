@@ -20,5 +20,6 @@
 - Tool 3 (LKA) chỉ hỗ trợ hiệu chỉnh lái khi ở chế độ `MANUAL`, giữ nguyên quyền ưu tiên AEB trên STM32.
 
 ## 4. Kết quả kiểm thử phần mềm
-- Đã chạy `py -3.11 -m unittest tests.test_tools_isolation -v`: **6/6 test PASS** (`test_launcher_modules`, `test_ldw_no_lane_on_blank`, `test_ldw_center_lane`, `test_fcw_risk_evaluation`, `test_lka_no_lane_on_blank`, `test_perf_csv_logger`).
+- Đã chạy `py -3.11 -m unittest tests.test_tools_isolation tests.test_cyd_protocol -v`: **10/10 test PASS** (bao gồm mock CYD HTTP cho `/api/voice`, `/api/adas/fcw`, `/api/car/assist_trim` với `X-ADAS-Key` và `generation`).
+- Đã bổ sung workflow GitHub Actions `.github/workflows/adas-tools-python.yml` chạy tự động trên nhánh `refactor/ldw-fcw-lka-20261207`.
 - Lưu ý: Đây là kết quả kiểm thử phần mềm trên máy tính; nghiệm thu phần cứng trên xe thật và sa hình cần thực hiện trực tiếp sau khi nạp firmware và cấu hình Wi-Fi/IP.

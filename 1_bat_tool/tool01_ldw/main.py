@@ -1,12 +1,14 @@
 """Tool 1 - LDW (Lane Departure Warning): standalone foreground tool."""
 import http.client
 import json
+import os
 import sys
 import threading
 import time
 import tkinter as tk
 from tkinter import filedialog
 from pathlib import Path
+import uuid
 
 if str(Path(__file__).resolve().parents[2]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -116,6 +118,9 @@ class LDWWindow(tk.Tk):
         self._cam = None
         self._logger = PerfCsvLogger("LDW")
         self._last_warn_sent = ""
+        self._client_id = uuid.uuid4().hex
+        self._seq = 0
+        self._adas_key = os.environ.get("ADAS_KEY", "adas-cyd-2026")
 
         top = tk.Frame(self)
         top.pack(fill="x", padx=8, pady=6)
@@ -167,17 +172,39 @@ class LDWWindow(tk.Tk):
             self._cam = Camera()
             self._cam.start()
 
-    def _send_cyd_warning(self, state: str):
-        if state == self._last_warn_sent:
+    def _send_cyd_warning(self, state: str, age_ms: float = 0.0):
+        state_map = {
+            "DEPART_LEFT": "LEFT",
+            "DEPART_RIGHT": "RIGHT",
+            "CENTER": "OK",
+            "NO_LANE": "LOST",
+            "CLEAR": "LOST",
+        }
+        voice_state = state_map.get(state, "LOST")
+        if voice_state == self._last_warn_sent and voice_state in ("OK", "LOST"):
             return 0.0
         t0 = time.perf_counter_ns()
+        self._seq += 1
+        clamped_age = max(0, min(320, int(round(age_ms))))
         try:
             conn = http.client.HTTPConnection(DEFAULTS["cyd_host"], 80, timeout=0.4)
-            body = json.dumps({"tool": "LDW", "state": state, "active": state in ("DEPART_LEFT", "DEPART_RIGHT")})
-            conn.request("POST", "/api/adas/ldw", body, {"Content-Type": "application/json"})
+            body = json.dumps({
+                "protocol": 1,
+                "action": "ldw",
+                "state": voice_state,
+                "observed_age_ms": clamped_age,
+                "sequence": self._seq,
+                "client_id": self._client_id,
+            })
+            conn.request(
+                "POST",
+                "/api/voice",
+                body,
+                {"Content-Type": "application/json", "X-ADAS-Key": self._adas_key},
+            )
             conn.getresponse().read()
             conn.close()
-            self._last_warn_sent = state
+            self._last_warn_sent = voice_state
         except Exception:
             pass
         return (time.perf_counter_ns() - t0) / 1e6
@@ -205,7 +232,7 @@ class LDWWindow(tk.Tk):
         if frame is not None:
             vis, info = detect_lanes_ldw(frame, DEFAULTS)
             proc_fps = 1000.0 / max(1.0, info["ms"])
-            lat_ms = self._send_cyd_warning(info["state"]) if m != "video" else 0.0
+            lat_ms = self._send_cyd_warning(info["state"], age_ms) if m == "real" else 0.0
             self._logger.log(
                 mode=m,
                 proc_fps=proc_fps,
