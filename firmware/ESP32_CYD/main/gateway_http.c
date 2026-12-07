@@ -1111,7 +1111,10 @@ void gateway_auto_watchdog_check(void) {
     if (!s_mode_manual && s_test_session) {
         if (!confirmed || !snap.ecu_online || !snap.aeb_test_ms ||
             now-snap.aeb_test_ms > 350U) reason="ECU_OR_AEB_FAULT";
-        else if (now-s_test_keep_ms > 500U || now-s_test_start_ms > 15000U) reason="AUTO_WATCHDOG";
+        else if (s_test_seen_active && snap.aeb_test_state==2U) reason="AEB_STOP";
+        else if (s_test_seen_active && snap.aeb_test_state==3U) reason="SENSOR_FAULT";
+        else if (now-s_test_start_ms > 15000U) reason="AUTO_TEST_LIMIT";
+        else if (now-s_test_keep_ms > 500U) reason="AUTO_WATCHDOG";
         else if (snap.aeb_test_state == 1U) s_test_seen_active=true;
         else if (s_test_seen_active || now-s_test_start_ms > 500U) {
             reason=snap.aeb_test_state==2U ? "AEB_STOP" :

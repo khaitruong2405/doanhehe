@@ -2,6 +2,14 @@
 #define RADAR_H
 #include "stm32f1xx_hal.h"
 #define RADAR_COUNT 3U
+#define RADAR_CENTER_INDEX 2U
+/* Experimental 60 ms trigger spacing; override to 70 for baseline. */
+#ifndef RADAR_TRIGGER_PERIOD_MS
+#define RADAR_TRIGGER_PERIOD_MS 60U
+#endif
+#if RADAR_TRIGGER_PERIOD_MS < 60U
+#error Radar trigger spacing below experimental minimum
+#endif
 #define RADAR_INVALID 999U
 /* Protocol sentinel, NOT a measured distance: completed echo beyond 400 cm. */
 #define RADAR_NO_TARGET 401U
@@ -20,7 +28,7 @@ typedef struct {
 } RadarReading;
 /* All sensors face forward: 0 LEFT PB15/PA8; 1 RIGHT PB10/PB11; 2 CENTER PB6/PB7. */
 extern volatile RadarReading radar_readings[RADAR_COUNT];
-/* Shadow diagnostics only; UINT32_MAX = no estimate. */
+/* Center-only TTC; side entries carry distance/timestamp only. UINT32_MAX = no estimate. */
 typedef struct {
     uint32_t sample_ms, distance_cm;
     int32_t closing_mm_s;

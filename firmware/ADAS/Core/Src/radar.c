@@ -25,6 +25,10 @@ static void ttc_sample(uint8_t i, uint32_t raw, uint32_t now, uint32_t status)
 {
     if (status != 0U) { ttc_reset(i); return; }
     RadarTtcShadow s = {now, raw, 0, UINT32_MAX, UINT32_MAX};
+    if (i != RADAR_CENTER_INDEX) {
+        radar_ttc_shadow[i] = s;
+        return;
+    }
     uint32_t dt = now - ttc_prev_ms[i];
     if (ttc_prev_valid[i] && dt >= 70U && dt <= 600U) {
         int32_t delta = (int32_t)ttc_prev_cm[i] - (int32_t)raw;
@@ -40,7 +44,7 @@ static void ttc_sample(uint8_t i, uint32_t raw, uint32_t now, uint32_t status)
 uint32_t Radar_TtcStationaryMs(uint8_t i, uint16_t pwm)
 {
     static const uint16_t speed[] = {167U, 199U, 223U, 260U, 304U, 343U, 362U};
-    if (i>=RADAR_COUNT || !ttc_prev_valid[i] || pwm<20U || pwm>50U) return UINT32_MAX;
+    if (i!=RADAR_CENTER_INDEX || !ttc_prev_valid[i] || pwm<20U || pwm>50U) return UINT32_MAX;
     uint32_t limit=i==2U?RADAR_CENTER_FRESH_MS:RADAR_SIDE_FRESH_MS;
     if ((uint32_t)(HAL_GetTick()-radar_ttc_shadow[i].sample_ms)>limit) return UINT32_MAX;
     uint32_t v=speed[(pwm-20U+4U)/5U];
@@ -51,6 +55,10 @@ void Radar_TtcShadowUpdate(uint16_t pwm)
     uint32_t now=HAL_GetTick();
     for (uint8_t i=0U; i<RADAR_COUNT; ++i) {
         uint32_t limit=i==2U?RADAR_CENTER_FRESH_MS:RADAR_SIDE_FRESH_MS;
+        if (i != RADAR_CENTER_INDEX) {
+            if (now-radar_ttc_shadow[i].sample_ms>limit) ttc_reset(i);
+            continue;
+        }
         if (!ttc_prev_valid[i] || now-radar_ttc_shadow[i].sample_ms>limit) {
             ttc_reset(i);
             continue;
@@ -113,7 +121,7 @@ void Radar_Init(void)
     HAL_NVIC_SetPriority(EXTI15_10_IRQn, 0, 0);
     HAL_NVIC_EnableIRQ(EXTI9_5_IRQn);
     HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
-    last_trigger_ms = HAL_GetTick() - 70U;
+    last_trigger_ms = HAL_GetTick() - RADAR_TRIGGER_PERIOD_MS;
 }
 
 void Radar_OnEdge(uint16_t pin)
@@ -206,7 +214,7 @@ void Radar_Process(void)
     } else {
         __set_PRIMASK(irq_state);
     }
-    if (phase != 0U || (uint32_t)(now_ms - last_trigger_ms) < 70U) return;
+    if (phase != 0U || (uint32_t)(now_ms - last_trigger_ms) < RADAR_TRIGGER_PERIOD_MS) return;
     active = radar_sequence[next_sensor];
     next_sensor = (next_sensor + 1U) % RADAR_SEQUENCE_COUNT;
     last_trigger_ms = now_ms;
@@ -282,7 +290,7 @@ void Radar_SetEnabled(uint8_t enable)
         failures[i] = outside_count[i] = 0U;
     }
     if (enable) {
-        last_trigger_ms = HAL_GetTick() - 70U;
+        last_trigger_ms = HAL_GetTick() - RADAR_TRIGGER_PERIOD_MS;
         HAL_NVIC_EnableIRQ(EXTI9_5_IRQn);
         HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
     }

@@ -474,8 +474,8 @@ int main(void)
             uint16_t sp = motor_auto_mode ? motor_aeb_test_pwm : 0U;
             if (!motor_auto_mode && sl <= 0 && sr <= 0) sp = (uint16_t)(sl < sr ? -sl : -sr);
             Radar_TtcShadowUpdate(sp);
-            /* Bounded diagnostic traffic, independent of safety control. */
-            if (motor_auto_mode) {
+            /* Bounded diagnostics in MANUAL and AUTO; side channels carry distance only. */
+            {
                 for (uint8_t i=0U; i<RADAR_COUNT; ++i) {
                     RadarTtcShadow t = radar_ttc_shadow[i];
                     snprintf(uart_buf,sizeof(uart_buf),"TTC:%u,%lu,%lu,%ld,%lu,%lu\r\n",

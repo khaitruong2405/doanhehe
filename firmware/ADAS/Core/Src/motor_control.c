@@ -382,14 +382,13 @@ void Motor_Process(void)
                 if (motor_auto_mode && !reason) {
                     int16_t rl=(int16_t)(pair & 0xFFFFU), rr=(int16_t)(pair >> 16U);
                     uint16_t pwm=(uint16_t)(rl < rr ? -rl : -rr);
-                    for (uint8_t i=0U; i<RADAR_COUNT; ++i) {
-                        uint32_t age=now-radar_ttc_shadow[i].sample_ms;
-                        uint32_t rel=radar_ttc_shadow[i].ttc_relative_ms;
-                        uint32_t stat=Radar_TtcStationaryMs(i,pwm);
-                        uint32_t limit=i==2U?RADAR_CENTER_FRESH_MS:RADAR_SIDE_FRESH_MS;
-                        if (age>limit) continue;
-                        if (rel!=UINT32_MAX && rel<=AEB_TTC_STOP_MS+age) {reason=2U;detail=2U;break;}
-                        if (stat!=UINT32_MAX && stat<=AEB_TTC_STOP_MS+age) {reason=2U;detail=3U;break;}
+                    const uint8_t i=RADAR_CENTER_INDEX;
+                    uint32_t age=now-radar_ttc_shadow[i].sample_ms;
+                    uint32_t rel=radar_ttc_shadow[i].ttc_relative_ms;
+                    uint32_t stat=Radar_TtcStationaryMs(i,pwm);
+                    if (age<=RADAR_CENTER_FRESH_MS) {
+                        if (rel!=UINT32_MAX && rel<=AEB_TTC_STOP_MS+age) {reason=2U;detail=2U;}
+                        else if (stat!=UINT32_MAX && stat<=AEB_TTC_STOP_MS+age) {reason=2U;detail=3U;}
                     }
                 }
 #endif

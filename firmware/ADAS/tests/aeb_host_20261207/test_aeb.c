@@ -28,7 +28,7 @@ int main(void){
     Radar_Init();
     mock_echo=GPIO_PIN_SET; /* no busy wait; exercise real scheduler fault path */
     const unsigned expected[]={2,0,2,1,2,0,2,1};
-    for(unsigned i=0;i<8;i++){Radar_Process();assert(active==expected[i]);mock_tick+=70U;}
+    for(unsigned i=0;i<8;i++){Radar_Process();assert(active==expected[i]);mock_tick+=RADAR_TRIGGER_PERIOD_MS;}
     mock_echo=GPIO_PIN_RESET;
     puts("PASS scheduler C-L-C-R");
 
@@ -74,6 +74,18 @@ int main(void){
     assert(Radar_TtcStationaryMs(2,51)==UINT32_MAX);
     publish(2,2,0);assert(radar_ttc_shadow[2].ttc_relative_ms==UINT32_MAX);
     puts("PASS TTC arithmetic, range and invalidation");
+
+    reset_test();all(100);start(25);pair(-25,-25);
+    mock_tick+=240U;publish(0,0,30U*58U);publish(1,0,100U*58U);publish(2,0,100U*58U);
+    Radar_TtcShadowUpdate(25);
+    assert(radar_ttc_shadow[0].distance_cm==30U);
+    assert(radar_ttc_shadow[0].ttc_relative_ms==UINT32_MAX);
+    assert(Radar_TtcStationaryMs(0,25)==UINT32_MAX);
+    assert(Radar_TtcStationaryMs(1,25)==UINT32_MAX);
+    Motor_Process();assert(motor_aeb_test_state==1U);
+    publish(1,0,12U*58U);Motor_Process();pair(0,0);
+    assert(motor_aeb_test_state==2U && motor_aeb_test_detail==1U);
+    puts("PASS side TTC disabled, side distance emergency stop preserved");
 
     reset_test();all(60);start(50);pair(-50,-50);
     mock_tick+=140U;all(20);Motor_Process();
