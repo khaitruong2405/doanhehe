@@ -1,0 +1,89 @@
+#include <assert.h>
+#include <stdio.h>
+#include "motor_control.h"
+#include "../../Core/Src/radar.c"
+#ifndef AEB_TTC_ACTUATION
+#define AEB_TTC_ACTUATION 0
+#endif
+GPIO_TypeDef mock_gpio_a,mock_gpio_b;
+TIM_TypeDef mock_tim;
+RCC_TypeDef mock_rcc;
+CoreDebug_Type mock_core;
+DWT_Type mock_dwt;
+uint32_t SystemCoreClock=72000000U,mock_tick=1000U,mock_irq;
+GPIO_PinState mock_echo=GPIO_PIN_RESET;
+
+static void cmd(const char *s){assert(Motor_OnLine(s));}
+static void pair(int l,int r){assert(motor_left_percent==l && motor_right_percent==r);}
+static void all(unsigned d){for(unsigned i=0;i<3;i++)publish(i,0,d*58U);}
+static void reset_test(void){cmd("STOP");cmd("MODE:MANUAL");cmd("ADAS:ON");cmd("AEB:ON");Radar_Init();}
+static void start(unsigned pwm){
+    char s[40];
+    cmd("MODE:AUTO");
+    snprintf(s,sizeof(s),"AEBTEST:START:%u",pwm);
+    cmd(s);Motor_Process();
+}
+int main(void){
+    assert(Motor_Init()==HAL_OK);
+    Radar_Init();
+    mock_echo=GPIO_PIN_SET; /* no busy wait; exercise real scheduler fault path */
+    const unsigned expected[]={2,0,2,1,2,0,2,1};
+    for(unsigned i=0;i<8;i++){Radar_Process();assert(active==expected[i]);mock_tick+=70U;}
+    mock_echo=GPIO_PIN_RESET;
+    puts("PASS scheduler C-L-C-R");
+
+    reset_test();all(60);start(40);pair(-40,-40);
+    cmd("M:-50,-10");Motor_SetDirect(-50,-10);Motor_ResumeUser();Motor_Process();pair(-40,-40);
+    mock_tick+=100U;all(12);Motor_Process();pair(0,0);assert(motor_aeb_test_state==2U);
+    mock_tick+=100U;all(60);cmd("AEBTEST:KEEP");cmd("AEBTEST:START:50");Motor_Process();pair(0,0);
+    assert(motor_aeb_test_state==2U);cmd("MODE:MANUAL");assert(motor_aeb_test_state==2U);
+    puts("PASS AUTO authority, distance floor, latch and terminal result");
+
+    reset_test();all(60);start(35);pair(-35,-35);
+    mock_tick+=501U;all(60);Motor_Process();pair(0,0);assert(motor_aeb_test_state==5U);
+    cmd("AEBTEST:KEEP");Motor_Process();pair(0,0);
+    puts("PASS KEEP watchdog and no re-arm");
+
+    reset_test();all(60);start(25);pair(-25,-25);
+    publish(1,2,0);Motor_Process();pair(0,0);assert(motor_aeb_test_state==3U);
+    reset_test();all(60);start(25);pair(-25,-25);
+    cmd("AEB:OFF");pair(0,0);assert(motor_aeb_test_state==3U);
+    puts("PASS echo fault and AEB OFF");
+
+    reset_test();all(60);start(20);pair(-20,-20);
+    for(unsigned i=0;i<150;i++){mock_tick+=100U;all(60);cmd("AEBTEST:KEEP");Motor_Process();pair(-20,-20);}
+    mock_tick+=100U;all(60);cmd("AEBTEST:KEEP");Motor_Process();pair(0,0);assert(motor_aeb_test_state==5U);
+    puts("PASS 15 s hard limit");
+
+    reset_test();all(12);cmd("M:-40,-40");Motor_Process();pair(0,0);
+    Radar_Init();all(60);cmd("M:-40,-40");Motor_Process();pair(0,0);
+    cmd("STOP");cmd("M:-40,-40");Motor_Process();pair(-40,-40);
+    cmd("STOP");pair(0,0);
+    puts("PASS manual latch and explicit release");
+
+    reset_test();all(60);start(20);pair(-20,-20);
+    mock_tick+=301U;publish(0,0,60U*58U);publish(1,0,60U*58U);
+    assert(Radar_Distance(2)==RADAR_INVALID);Motor_Process();pair(0,0);assert(motor_aeb_test_state==3U);
+    puts("PASS stale center fail-safe");
+
+    reset_test();publish(2,0,25U*58U);mock_tick+=140U;publish(2,0,20U*58U);
+    assert(radar_ttc_shadow[2].closing_mm_s==357);
+    assert(radar_ttc_shadow[2].ttc_relative_ms==560U);
+    assert(Radar_TtcStationaryMs(2,50)==552U);
+    assert(Radar_TtcStationaryMs(2,51)==UINT32_MAX);
+    publish(2,2,0);assert(radar_ttc_shadow[2].ttc_relative_ms==UINT32_MAX);
+    puts("PASS TTC arithmetic, range and invalidation");
+
+    reset_test();all(60);start(50);pair(-50,-50);
+    mock_tick+=140U;all(20);Motor_Process();
+#if AEB_TTC_ACTUATION
+    pair(0,0);assert(motor_aeb_test_state==2U);
+    puts("PASS hybrid candidate additive TTC stop");
+#else
+    pair(-45,-45);assert(motor_aeb_test_state==1U);
+    puts("PASS default shadow mode preserves distance slowdown");
+#endif
+    cmd("STOP");pair(0,0);
+    puts("ALL HOST TESTS PASSED");
+    return 0;
+}

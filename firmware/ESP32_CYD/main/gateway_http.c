@@ -328,7 +328,9 @@ static esp_err_t car_control_handler(httpd_req_t *req) {
     }
 
     cJSON *j_keep = cJSON_GetObjectItem(json, "aeb_keep");
-    if (j_keep) {
+    cJSON *stop_first = cJSON_GetObjectItem(json, "stop");
+    /* STOP wins even if a malformed client includes a keep field. */
+    if (j_keep && !(cJSON_IsNumber(stop_first) && stop_first->valueint==1)) {
         bool accepted = false;
         portENTER_CRITICAL(&state_lock);
         if (cJSON_IsNumber(j_keep) && s_test_session != 0 && !s_mode_manual &&
