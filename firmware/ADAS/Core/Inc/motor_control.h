@@ -14,6 +14,7 @@ void Motor_EmergencyStop(void);
 void Motor_GetUserPair(int16_t *left, int16_t *right);
 void Motor_ResumeUser(void);
 extern volatile uint8_t motor_auto_mode;
+extern volatile uint8_t motor_aeb_test_state;
 void Motor_SetDirect(int16_t left, int16_t right);
 void Motor_SetOverride(uint8_t enable);
 uint8_t Motor_GetOverride(void);

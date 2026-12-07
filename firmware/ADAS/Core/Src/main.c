@@ -474,6 +474,9 @@ int main(void)
             uint16_t sp = 0U;
             if (sl <= 0 && sr <= 0) sp = (uint16_t)(sl < sr ? -sl : -sr);
             Radar_TtcShadowUpdate(sp);
+            snprintf(uart_buf, sizeof(uart_buf), "AEBTEST:%u,%d,%d\r\n",
+                     (unsigned)motor_aeb_test_state, (int)motor_left_percent, (int)motor_right_percent);
+            UART2_SendString(uart_buf);
             current_distance = get_filtered_distance();
             Update_Traffic_Lights(current_distance);
 

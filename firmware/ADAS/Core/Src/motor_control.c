@@ -9,6 +9,17 @@ static volatile uint32_t requested_sequence = 0;
 /* F103_AEB_PWM_22_12 */
 static uint32_t applied_sequence = 0;
 static volatile uint8_t aeb_enabled = 1U;
+/* One-shot forward AEB test. KEEP never starts or re-arms motion. */
+volatile uint8_t motor_aeb_test_state; /* 0 idle, 1 active, 2 AEB, 3 fault, 4 STOP, 5 timeout */
+static volatile uint32_t test_started_ms;
+static volatile uint8_t manual_aeb_latched;
+#define AEB_TEST_MAX_MS 15000U
+#define AEB_TEST_KEEP_MS 500U
+/* Experimental TTC must be validated before enabling actuation. */
+#ifndef AEB_TTC_ACTUATION
+#define AEB_TTC_ACTUATION 0
+#endif
+#define AEB_TTC_STOP_MS 600U
 
 static volatile int16_t user_target_speed = 0;
 static volatile uint32_t user_pair, command_ms;
@@ -106,9 +117,34 @@ uint8_t Motor_OnLine(const char *line)
     uint32_t irq_state;
     const char *p;
 
+    if (strcmp(line, "AEBTEST:KEEP") == 0) {
+        if (motor_auto_mode && motor_aeb_test_state == 1U) command_ms = HAL_GetTick();
+        return 1U;
+    }
+    if (strncmp(line, "AEBTEST:START:", 14U) == 0) {
+        p = line + 14U;
+        int16_t pwm = 0;
+        if (!parse_percent(&p, &pwm) || *p != '\0' || pwm < 20 || pwm > 50 ||
+            !motor_auto_mode || !aeb_enabled || !adas_sensor_guard_enabled ||
+            motor_aeb_test_state != 0U) return 1U;
+        irq_state = __get_PRIMASK();
+        __disable_irq();
+        left = right = -pwm;
+        user_pair = requested_pair = (uint32_t)(uint16_t)left | ((uint32_t)(uint16_t)right << 16U);
+        user_target_speed = left;
+        command_ms = test_started_ms = HAL_GetTick();
+        motor_aeb_test_state = 1U;
+        requested_sequence++;
+        __set_PRIMASK(irq_state);
+        return 1U;
+    }
     if (strcmp(line, "MODE:AUTO") == 0 || strcmp(line, "MODE:MANUAL") == 0) {
         uint8_t next = strcmp(line, "MODE:AUTO") == 0;
-        if (next != motor_auto_mode) Motor_EmergencyStop();
+        if (next != motor_auto_mode) {
+            Motor_EmergencyStop();
+            /* Only a new MANUAL->AUTO transition permits a new START. */
+            motor_aeb_test_state = 0U;
+        }
         motor_auto_mode = next;
         return 1U;
     }
@@ -130,7 +166,13 @@ uint8_t Motor_OnLine(const char *line)
     }
     if (strcmp(line, "STOP") == 0 || strcmp(line, "M:STOP") == 0) {
         Motor_EmergencyStop();
+        manual_aeb_latched = 0U;
         motor_command_count++;
+        return 1U;
+    }
+    else if (motor_auto_mode) {
+        /* Generic M/V/RUN/GO (including old lane commands) have no AUTO authority. */
+        if (strcmp(line, "M:0,0") == 0 || strcmp(line, "V:0") == 0) Motor_EmergencyStop();
         return 1U;
     }
     else if (strcmp(line, "RUN") == 0 || strcmp(line, "GO") == 0) {
@@ -234,6 +276,7 @@ void Motor_EmergencyStop(void)
     __disable_irq();
     user_target_speed = 0;
     user_pair = 0;
+    if (motor_aeb_test_state == 1U) motor_aeb_test_state = 4U;
     motor_override = 0;
     adas_active = 0;
     requested_pair = 0;
@@ -280,20 +323,55 @@ void Motor_Process(void)
     sequence = requested_sequence;
     __set_PRIMASK(irq_state);
 
-    if (user_pair && (uint32_t)(HAL_GetTick()-command_ms)>1000U) {
+    uint32_t now = HAL_GetTick();
+    if (motor_auto_mode && motor_aeb_test_state == 1U &&
+        (!aeb_enabled || !adas_sensor_guard_enabled ||
+         now - command_ms > AEB_TEST_KEEP_MS || now - test_started_ms > AEB_TEST_MAX_MS)) {
+        uint32_t irq = __get_PRIMASK(); __disable_irq();
+        if (requested_sequence == sequence && motor_aeb_test_state == 1U) {
+            uint8_t reason = (!aeb_enabled || !adas_sensor_guard_enabled) ? 3U : 5U;
+            Motor_EmergencyStop(); motor_aeb_test_state = reason;
+        }
+        __set_PRIMASK(irq); return;
+    }
+    if (user_pair && (uint32_t)(now-command_ms)>1000U) {
         Motor_EmergencyStop(); motor_timed_out=1U; return;
     }
     int16_t left = clamp_percent((int16_t)(pair & 0xFFFFU));
     int16_t right = clamp_percent((int16_t)(pair >> 16U));
 
-    if (aeb_enabled && adas_sensor_guard_enabled && (left < 0 || right < 0)) {
-        if (motor_auto_mode && Radar_FrontDistance() == RADAR_INVALID) {
-            left = right = 0;
-        } else {
-            uint32_t distance = Radar_SafetyDistance();
-            if (distance != RADAR_INVALID && distance != RADAR_NO_TARGET) {
-                AEB_LimitForwardPwm(distance, &left, &right);
+    if (motor_auto_mode && motor_aeb_test_state != 1U) left = right = 0;
+    if (left < 0 || right < 0) {
+        uint8_t reason = 0U;
+        if (manual_aeb_latched && !motor_auto_mode) reason = 2U;
+        if (motor_auto_mode && (!aeb_enabled || !adas_sensor_guard_enabled)) reason = 3U;
+        if (aeb_enabled && adas_sensor_guard_enabled) {
+            if (Radar_FrontDistance() == RADAR_INVALID) reason = 3U;
+            else {
+                uint32_t distance = Radar_SafetyDistance();
+                if (distance != RADAR_INVALID && distance != RADAR_NO_TARGET) {
+                    AEB_LimitForwardPwm(distance, &left, &right);
+                    if (left == 0 && right == 0) reason = 2U;
+                }
+#if AEB_TTC_ACTUATION
+                /* Additional stop only, never relax the existing distance floor. */
+                for (uint8_t i = 0; i < RADAR_COUNT; ++i) {
+                    uint32_t t = radar_ttc_shadow[i].ttc_relative_ms;
+                    uint32_t age = now - radar_ttc_shadow[i].sample_ms;
+                    if (t != UINT32_MAX && age <= 350U && t <= AEB_TTC_STOP_MS + age)
+                        reason = 2U;
+                }
+#endif
             }
+        }
+        if (reason) {
+            uint32_t irq = __get_PRIMASK(); __disable_irq();
+            if (requested_sequence == sequence) {
+                Motor_EmergencyStop();
+                if (motor_auto_mode) motor_aeb_test_state = reason;
+                else manual_aeb_latched = 1U;
+            }
+            __set_PRIMASK(irq); return;
         }
     }
     if (sequence == applied_sequence &&
