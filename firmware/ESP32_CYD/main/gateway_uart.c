@@ -228,11 +228,13 @@ int gateway_uart_send(const char *cmd) {
     xSemaphoreGive(tx_lock);return written;
 }
 int gateway_uart_send_auto(int left,int right,uint32_t epoch) {
+    /* Re-read the current pair under the TX lock, not the caller's snapshot. */
+    (void)left; (void)right;
     if (!tx_lock) return 0;
     xSemaphoreTake(tx_lock,portMAX_DELAY);
     int written=0,l=0,r=0;
     if (!get_var_is_mode_manual() && epoch==gateway_auto_epoch_get() && gateway_lane_command_get(&l,&r)) {
-        char cmd[48];snprintf(cmd,sizeof(cmd),"M:%d,%d\n",left,right);
+        char cmd[48];snprintf(cmd,sizeof(cmd),"M:%d,%d\n",l,r);
         written=uart_send_locked(cmd);
     }
     xSemaphoreGive(tx_lock);return written;

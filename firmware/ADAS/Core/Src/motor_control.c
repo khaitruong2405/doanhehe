@@ -129,12 +129,9 @@ uint8_t Motor_OnLine(const char *line)
         return 1U;
     }
     if (strcmp(line, "STOP") == 0 || strcmp(line, "M:STOP") == 0) {
-        user_target_speed = 0;
-        motor_override = 0;
-        adas_active = 0;
-        left = 0;
-        right = 0;
-        valid = 1U;
+        Motor_EmergencyStop();
+        motor_command_count++;
+        return 1U;
     }
     else if (strcmp(line, "RUN") == 0 || strcmp(line, "GO") == 0) {
         user_target_speed = 25;

@@ -84,10 +84,10 @@ void gateway_state_on_line(const char *line) {
         state.dist_fl = fl;
         state.dist_fr = fr;
         state.dist_fc = fc;
-        // Giá trị hợp lệ: từ 2cm đến 400cm, hoặc 401/999 là không có vật cản (clear)
-        bool complete = (fl >= 2 && fl <= 401) || fl == 999;
-        complete = complete && ((fr >= 2 && fr <= 401) || fr == 999);
-        complete = complete && ((fc >= 2 && fc <= 401) || fc == 999);
+        /* 401: completed out-of-range echo; 999: unknown/fault. */
+        bool complete = fl >= 2 && fl <= 401 &&
+                        fr >= 2 && fr <= 401 &&
+                        fc >= 2 && fc <= 401;
 
         int min_obj = 999;
         if (fl >= 2 && fl <= 400 && fl < min_obj) min_obj = fl;
@@ -95,13 +95,14 @@ void gateway_state_on_line(const char *line) {
         if (fc >= 2 && fc <= 400 && fc < min_obj) min_obj = fc;
 
         if (min_obj <= 400) {
+            /* Preserve the measured obstacle; never mark a partial scan clear. */
             state.distance_valid = true;
             state.distance_cm = min_obj;
             state.radar_clear = false;
         } else {
-            state.distance_valid = true;
-            state.distance_cm = 401;
-            state.radar_clear = true;
+            state.distance_valid = complete;
+            state.distance_cm = complete ? 401 : 999;
+            state.radar_clear = complete;
         }
         state.rear_distance_cm = 999;
         state.rear_valid = false;
