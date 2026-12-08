@@ -95,3 +95,30 @@ class TestLKAUiGeometry(unittest.TestCase):
         self.assertEqual(LKA_DEFAULTS['avg_frames'], 10)
         self.assertEqual(LKA_DEFAULTS['white_thr'], 160)
         self.assertEqual(LKA_DEFAULTS['top_w'], 55)
+
+
+class TestLKATuning(unittest.TestCase):
+    def test_defaults_preserve_old_trim(self):
+        from tool03_lka.main import calculate_trim
+        for curve in (-250, -45, -37.4, -5, 0, 5, 5.1, 37.4, 45, 250):
+            expected = 0 if abs(curve) <= 5.0 else int(max(-15, min(15, round(curve * 0.35))))
+            self.assertEqual(calculate_trim(curve, {}), expected)
+
+    def test_gain_deadband_and_max_trim(self):
+        from tool03_lka.main import calculate_trim
+        cfg = {"gain": .10, "deadband": 8, "max_trim": 6}
+        self.assertEqual(calculate_trim(8, cfg), 0)
+        self.assertEqual(calculate_trim(30, cfg), 3)
+        self.assertEqual(calculate_trim(-30, cfg), -3)
+        self.assertEqual(calculate_trim(250, cfg), 6)
+        self.assertEqual(calculate_trim(-250, cfg), -6)
+        self.assertEqual(calculate_trim(250, dict(cfg, gain=0)), 0)
+        self.assertEqual(calculate_trim(250, dict(cfg, max_trim=0)), 0)
+
+    def test_invalid_saved_values(self):
+        from tool03_lka.main import normalized_tuning, calculate_trim
+        self.assertEqual(normalized_tuning({"gain": "nan", "deadband": -5, "max_trim": 999}),
+                         {"gain": .35, "deadband": 0, "max_trim": 15})
+        self.assertEqual(normalized_tuning({"gain": "bad", "deadband": None}),
+                         {"gain": .35, "deadband": 5, "max_trim": 15})
+        self.assertEqual(calculate_trim(float("nan"), {}), 0)

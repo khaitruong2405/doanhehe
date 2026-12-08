@@ -25,7 +25,37 @@ from hieu_chinh_va_day_lai.hinh_anh.thu_nhan_hinh_anh import thu_nhan_hinh_anh
 DEFAULTS = {
     "top_w": 55, "top_y": 58, "bot_w": 92, "bot_y": 96,
     "white_thr": 160, "avg_frames": 10, "cyd_host": "192.168.1.196",
+    "gain": 0.35, "deadband": 5, "max_trim": 15,
 }
+
+
+TUNING_KEYS = ("gain", "deadband", "max_trim")
+TUNING_LIMITS = {"gain": (0.0, 1.0), "deadband": (0, 30), "max_trim": (0, 15)}
+
+
+def normalized_tuning(cfg):
+    """Clamp saved tuning to the supported UI/firmware bounds."""
+    result = {}
+    for key in TUNING_KEYS:
+        lo, hi = TUNING_LIMITS[key]
+        try:
+            value = float(cfg.get(key, DEFAULTS[key]))
+            if not np.isfinite(value):
+                raise ValueError("non-finite tuning")
+        except (TypeError, ValueError, OverflowError):
+            value = DEFAULTS[key]
+        value = max(lo, min(hi, value))
+        result[key] = round(value, 2) if key == "gain" else int(round(value))
+    return result
+
+
+def calculate_trim(curve, cfg):
+    """Steering trim only; invalid lane/freshness gates stay in the worker."""
+    tuning = normalized_tuning(cfg)
+    if not np.isfinite(curve) or abs(curve) <= tuning["deadband"]:
+        return 0
+    limit = tuning["max_trim"]
+    return int(max(-limit, min(limit, round(curve * tuning["gain"]))))
 
 
 def _fit_photo(img_bgr, pw, ph):
@@ -138,6 +168,7 @@ class LKAWindow(tk.Tk):
                 init_cfg.update(json.loads(self.cfg_path.read_text(encoding="utf-8")))
             except Exception:
                 pass
+        init_cfg.update(normalized_tuning(init_cfg))
         self._cfg_snap = dict(init_cfg)
         self._cyd_host = str(init_cfg.get("cyd_host", DEFAULTS["cyd_host"])).strip()
 
@@ -168,7 +199,7 @@ class LKAWindow(tk.Tk):
         self._process_menu.add_command(label='BEV White Mask', command=lambda: self._select_view('mask'))
         self._process_menu.add_command(label='Histogram Curve', command=lambda: self._select_view('curve'))
         self._process_menu.add_separator()
-        self._process_menu.add_command(label='Điều chỉnh ROI / ngưỡng', command=self._toggle_settings)
+        self._process_menu.add_command(label='Điều chỉnh ROI / ngưỡng / Gain', command=self._toggle_settings)
         self._process_menu.add_command(label='Hiệu chỉnh BEV centimet', command=self._open_metric_calibration)
 
         footer = tk.Frame(self, bg=NEN)
@@ -195,23 +226,29 @@ class LKAWindow(tk.Tk):
         self._settings = tk.Frame(self, bg=NUT, padx=8, pady=4)
         self.vars = {key: tk.IntVar(value=init_cfg[key]) for key in
                      ('top_w', 'top_y', 'bot_w', 'bot_y', 'white_thr', 'avg_frames')}
+        self.vars['gain'] = tk.DoubleVar(value=init_cfg['gain'])
+        for key in ('deadband', 'max_trim'):
+            self.vars[key] = tk.IntVar(value=init_cfg[key])
         for i, (key, label, lo, hi) in enumerate([
             ('top_w', 'Top Width %', 20, 95), ('top_y', 'Top Y %', 20, 85),
             ('bot_w', 'Bottom Width %', 40, 100), ('bot_y', 'Bottom Y %', 70, 100),
             ('white_thr', 'Ngưỡng trắng', 80, 240), ('avg_frames', 'Average Frames', 1, 20),
+            ('gain', 'Gain (Kp)', 0, 1), ('deadband', 'Deadband (px)', 0, 30),
+            ('max_trim', 'Max Trim (PWM %)', 0, 15),
         ]):
             cell = tk.Frame(self._settings, bg=NUT)
             cell.grid(row=i//3, column=i%3, sticky='ew', padx=4)
             self._settings.columnconfigure(i%3, weight=1)
             tk.Label(cell, text=label, bg=NUT, fg=CHU, font=(FONT, 9)).pack(anchor='w')
             tk.Scale(cell, from_=lo, to=hi, orient='horizontal', variable=self.vars[key],
-                     bg=NUT, fg=CHU, highlightthickness=0, length=120).pack(fill='x')
+                     bg=NUT, fg=CHU, highlightthickness=0, length=120,
+                     resolution=0.01 if key == 'gain' else 1).pack(fill='x')
         tk.Button(self._settings, text='Mặc định', command=self.reset_cfg,
-                  bg='#424242', fg=CHU, relief='flat').grid(row=2, column=0, sticky='ew', padx=4)
+                  bg='#424242', fg=CHU, relief='flat').grid(row=3, column=0, sticky='ew', padx=4)
         tk.Button(self._settings, text='Lưu cấu hình', command=self.save_cfg,
-                  bg=XANH, fg=CHU, relief='flat').grid(row=2, column=1, sticky='ew', padx=4)
+                  bg=XANH, fg=CHU, relief='flat').grid(row=3, column=1, sticky='ew', padx=4)
         tk.Button(self._settings, text='Đóng', command=self._toggle_settings,
-                  bg='#424242', fg=CHU, relief='flat').grid(row=2, column=2, sticky='ew', padx=4)
+                  bg='#424242', fg=CHU, relief='flat').grid(row=3, column=2, sticky='ew', padx=4)
 
         self._canvas = tk.Canvas(self, bg=KHUNG, highlightthickness=0)
         self._canvas.pack(fill='both', expand=True, padx=6, pady=(4, 0))
@@ -354,6 +391,7 @@ class LKAWindow(tk.Tk):
     def save_cfg(self):
         self.cfg_path.parent.mkdir(parents=True, exist_ok=True)
         data = {k: v.get() for k, v in self.vars.items()}
+        data.update(normalized_tuning(data))
         data["cyd_host"] = self.host_var.get().strip()
         self.cfg_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
         self.lbl_status.configure(text=f"Đã lưu -> {self.cfg_path.name}")
@@ -419,6 +457,7 @@ class LKAWindow(tk.Tk):
                 enabled = self._assist_requested and not closing
                 host = self._cyd_host
                 latest = self._latest
+                tuning = dict(self._cfg_snap)
             if enabled or last_off_host != host:
                 valid = False
                 trim = 0
@@ -429,7 +468,7 @@ class LKAWindow(tk.Tk):
                                  np.isfinite(info["curve"]))
                     if valid:
                         curve = info["curve"]
-                        trim = 0 if abs(curve) <= 5.0 else int(max(-15, min(15, round(curve * 0.35))))
+                        trim = calculate_trim(curve, tuning)
                 try:
                     generation = lka_session(host) if enabled else 0
                     reply = self._post_assist(host, enabled, valid, trim, generation=generation)
@@ -461,7 +500,7 @@ class LKAWindow(tk.Tk):
                 with self._lock:
                     cfg = dict(self._cfg_snap)
                 bgr = cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR)
-                cfg_key = tuple(sorted(cfg.items()))
+                cfg_key = tuple(sorted((k, v) for k, v in cfg.items() if k not in TUNING_KEYS))
                 if (cfg_key != self._history_cfg or previous_stamp is None
                         or not 0 < stamp - previous_stamp <= 0.30):
                     self._curve_history.clear()
@@ -478,6 +517,7 @@ class LKAWindow(tk.Tk):
 
     def _ui_tick(self):
         snap = {k: v.get() for k, v in self.vars.items()}
+        snap.update(normalized_tuning(snap))
         with self._lock:
             self._cfg_snap = snap
             latest = self._latest
@@ -493,13 +533,13 @@ class LKAWindow(tk.Tk):
                 status = ("Assist ON" if enabled else "Assist OFF") + " | " + (error or "ACK STALE")
         else:
             if reply.get("blocked"):
-                state = "STOP - release TIEN, then press again"
+                state = "STOP - press STOP, then TIEN"
             elif not enabled:
                 state = "OFF"
             elif not reply.get("valid"):
                 state = "NO_LANE / STALE FRAME"
             else:
-                state = "ACTIVE" if reply.get("active") else "READY - hold TIEN"
+                state = "ACTIVE" if reply.get("active") else "READY - press TIEN (HOLD)"
             status = (f"Assist {state} | CYD ACK | Trim={reply['trim']:+d} | "
                       f"CYD cmd L/R={reply['cyd_cmd_left']},{reply['cyd_cmd_right']}")
         self.lbl_assist.configure(text=status + " | PWM Applied: UNKNOWN")
@@ -512,7 +552,8 @@ class LKAWindow(tk.Tk):
             else:
                 curve_text = "NO_LANE" if not info["valid"] else "STALE FRAME"
             self.lbl_status.configure(text=f"ID={fid} | FPS={fps:.1f} | {info['ms']:.1f}ms | "
-                                           f"{curve_text} | Age={age*1000:.0f}ms")
+                                           f"{curve_text} | Age={age*1000:.0f}ms | "
+                                           f"Kp={snap['gain']:.2f} DB={snap['deadband']} Max={snap['max_trim']}")
         self._render_view()
         self.after(30, self._ui_tick)
 
