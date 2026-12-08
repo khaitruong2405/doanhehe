@@ -1,11 +1,3 @@
 # Khởi chạy ADAS
 
-| Tệp | Chức năng |
-|---|---|
-| 00_WIFI.bat | Cấu hình Wi-Fi |
-| 00_AUDIO.bat | Âm thanh |
-| 01_LDW.bat | Cảnh báo lệch làn |
-| 02_FCW.bat | Cảnh báo va chạm phía trước |
-| 03_LKA.bat | Hỗ trợ giữ làn |
-
-Tool 1–3 chạy độc lập; chỉ một Tool tại một thời điểm. AEB chạy trên STM32 và Web CYD. Mã Python đặt trong `../ma_nguon/`, không đặt lẫn trong thư mục launcher.
+00_WIFI.bat — Wi-Fi; 00_AUDIO.bat — âm thanh; 01_LDW.bat — LDW; 02_FCW.bat — FCW; 03_LKA.bat — LKA. Ba Tool chạy độc lập qua mang_chung/tool_launcher.py. Mã nguồn chính nằm ở ../lwd/, ../fcw/, ../lka/. AEB chạy trong firmware STM32. Không chạy các bộ vá lịch sử.
