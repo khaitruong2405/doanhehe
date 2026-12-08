@@ -1,5 +1,6 @@
 """Tool 3 - LKA (Lane Keeping Assist): steering-only assist; Web CYD retains motion authority."""
 import http.client
+import ipaddress
 from adas_core.tool_protocol import pairing_key, lka_session
 import json
 import os
@@ -25,7 +26,7 @@ from hieu_chinh_va_day_lai.hinh_anh.thu_nhan_hinh_anh import thu_nhan_hinh_anh
 DEFAULTS = {
     "top_w": 55, "top_y": 58, "bot_w": 92, "bot_y": 96,
     "white_thr": 160, "avg_frames": 10, "cyd_host": "192.168.1.196",
-    "gain": 0.35, "deadband": 5, "max_trim": 15,
+    "gain": 0.35, "deadband": 5, "max_trim": 15, "camera_ip": "",
 }
 
 
@@ -148,6 +149,9 @@ class LKAWindow(tk.Tk):
         self._stop = threading.Event()
         self._frames = Queue(1)
         self._msgs = Queue()
+        self._camera_status = 'Đang tìm camera...'
+        self._camera_wake = threading.Event()
+        self._camera_retry = threading.Event()
         self._latest = None
         self._metric_raw = None
         self._metric_path = Path(__file__).resolve().parents[1] / 'cau_hinh' / 'cau_hinh_bev_cm.json'
@@ -171,6 +175,7 @@ class LKAWindow(tk.Tk):
         init_cfg.update(normalized_tuning(init_cfg))
         self._cfg_snap = dict(init_cfg)
         self._cyd_host = str(init_cfg.get("cyd_host", DEFAULTS["cyd_host"])).strip()
+        self._camera_ip = str(init_cfg.get('camera_ip') or '').strip()
 
         # Tool 1 visual vocabulary, without importing its LDW runtime.
         bar = tk.Frame(self, bg=NUT)
@@ -196,6 +201,7 @@ class LKAWindow(tk.Tk):
             icon(key, key, tip, lambda k=key: self._set_fit(k), 'right')
         self._process_menu = tk.Menu(process, tearoff=False)
         self._process_menu.add_command(label='Camera + ROI', command=lambda: self._select_view('camera'))
+        self._process_menu.add_command(label='Kết nối camera / IP', command=self._camera_dialog)
         self._process_menu.add_command(label='BEV White Mask', command=lambda: self._select_view('mask'))
         self._process_menu.add_command(label='Histogram Curve', command=lambda: self._select_view('curve'))
         self._process_menu.add_separator()
@@ -260,11 +266,58 @@ class LKAWindow(tk.Tk):
         self._set_fit('vua')
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
-        threading.Thread(target=thu_nhan_hinh_anh, args=(self._stop, self._frames, self._msgs), daemon=True).start()
+        threading.Thread(target=self._camera_loop, daemon=True).start()
         threading.Thread(target=self._worker, daemon=True).start()
         self._assist_thread = threading.Thread(target=self._assist_worker, daemon=True)
         self._assist_thread.start()
         self.after(30, self._ui_tick)
+
+    def _camera_loop(self):
+        # Reuse the shared capture function unchanged; only Tool 3 retries.
+        while not self._stop.is_set():
+            self._camera_wake.clear()
+            self._camera_retry.clear()
+            with self._lock:
+                ip = self._camera_ip
+            class StopView:
+                def is_set(inner):
+                    return self._stop.is_set() or self._camera_retry.is_set()
+            thu_nhan_hinh_anh(StopView(), self._frames, self._msgs, camera_ip=ip or None)
+            if self._stop.is_set():
+                break
+            self._camera_wake.wait(3.0)
+
+    def _camera_dialog(self):
+        # A source change requires a fresh explicit Assist request.
+        self.assist_var.set(False)
+        self._toggle_assist()
+        win = tk.Toplevel(self)
+        win.title('Kết nối camera')
+        win.transient(self)
+        tk.Label(win, text='IP ESP32-S3 Camera (để trống để tự tìm)').pack(padx=12, pady=8)
+        var = tk.StringVar(value=self._camera_ip)
+        entry = tk.Entry(win, textvariable=var, width=24)
+        entry.pack(padx=12, pady=4)
+        def apply():
+            ip = var.get().strip()
+            if ip:
+                try:
+                    address = ipaddress.IPv4Address(ip)
+                    if not address.is_private or address.is_loopback or address.is_link_local:
+                        raise ValueError()
+                except ValueError:
+                    messagebox.showerror('Camera', 'Nhập địa chỉ IPv4 nội bộ hợp lệ.', parent=win)
+                    return
+            with self._lock:
+                self._camera_ip = ip
+                self._latest = None
+                self._metric_raw = None
+            self._camera_retry.set()
+            self._camera_wake.set()
+            self._camera_status = 'Đang kết nối lại camera...'
+            win.destroy()
+        tk.Button(win, text='Kết nối / Tìm lại', command=apply).pack(pady=10)
+        entry.focus_set()
 
     def _open_menu(self, key):
         button = self._view_buttons[key]
@@ -301,7 +354,7 @@ class LKAWindow(tk.Tk):
             self._shown = None
             self._canvas.itemconfigure(self._image_item, image='')
             self._canvas.coords(self._message_item, w//2, h//2)
-            self._canvas.itemconfigure(self._message_item, text='Chờ ảnh camera mới...')
+            self._canvas.itemconfigure(self._message_item, text=self._camera_status or 'Chờ ảnh camera mới...')
             return
         if w < 2 or h < 2:
             return
@@ -393,6 +446,7 @@ class LKAWindow(tk.Tk):
         data = {k: v.get() for k, v in self.vars.items()}
         data.update(normalized_tuning(data))
         data["cyd_host"] = self.host_var.get().strip()
+        data["camera_ip"] = self._camera_ip
         self.cfg_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
         self.lbl_status.configure(text=f"Đã lưu -> {self.cfg_path.name}")
 
@@ -419,6 +473,7 @@ class LKAWindow(tk.Tk):
         with self._lock:
             self._assist_requested = False
         self._stop.set()
+        self._camera_wake.set()
         self._assist_wake.set()
         self._assist_thread.join(timeout=0.7)
         self.destroy()
@@ -516,6 +571,17 @@ class LKAWindow(tk.Tk):
                 time.sleep(0.05)
 
     def _ui_tick(self):
+        while True:
+            try:
+                kind, value = self._msgs.get_nowait()
+            except Empty:
+                break
+            if kind in ('trang_thai', 'loi'):
+                self._camera_status = str(value)
+            elif kind == 'ip':
+                self._camera_status = f'Camera {value}:81/stream — chờ ảnh'
+            elif kind == 'ket_thuc':
+                self._camera_status += ' | Tự thử lại'
         snap = {k: v.get() for k, v in self.vars.items()}
         snap.update(normalized_tuning(snap))
         with self._lock:
