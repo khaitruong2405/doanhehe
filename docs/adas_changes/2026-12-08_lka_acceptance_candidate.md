@@ -1,0 +1,6 @@
+# Tool 3 — acceptance candidate
+
+- Independent connected boundary traces with robust near/far linear fits, no same-row pair requirement. FULL needs two plausible traces. Single-side inference requires user-calibrated BEV lane width (%) and a recent unambiguous FULL pair (500 ms); no blind default. Single-side trim capped at 5. Width percentage is image-plane, not metric calibration. Set 0 to disable. No claim of physical lane-center accuracy.
+- Normal trim slew 12 PWM points/s, dt capped 250 ms, invalid observations bypass slew and reset. Existing PWM ceiling and AEB/STOP remain unchanged. Gain sign and lateral controller not changed.
+- Web distinguishes rejected command vs communication failure, no retry after rejection. Firmware reports actual age of applied telemetry; Tool 3 displays GET RTT and reason, old firmware uses conservative upper bound. No timeout extension.
+- Acceptance: CI synthetic tests; raised wheels confirm forward sign, trim direction, STOP, lost lane, Wi-Fi loss, no auto-rearm; record GET RTT, reported age, actual PWM and compare both sides; drive on controlled course only after checks. Calibrate width from two visible boundaries and record ROI, camera resolution and width. No physical acceptance claimed. No changes to STM32/AEB or Tool 1/2.

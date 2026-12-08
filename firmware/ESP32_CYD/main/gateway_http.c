@@ -319,7 +319,7 @@ static esp_err_t status_handler(httpd_req_t *req) {
              "\"radar_no_target_value\":401,\"radar_left_cm\":%d,\"radar_right_cm\":%d,\"radar_center_cm\":%d,"
              "\"fcw_radar_fresh\":%s,\"fcw_radar_age_ms\":%lu,\"fcw_radar_cm\":%d,\"fcw_radar_complete\":%s,"
              "\"rx_frames\":%lu,\"invalid_frames\":%lu,"
-             "\"requested_mode\":\"%s\",\"motion_state\":\"%s\",\"auto_stop_reason\":\"%s\",\"aeb_test_state\":%u,\"aeb_test_detail\":%u,\"aeb_test_pwm\":%u,\"aeb_test_valid\":%s,\"aeb_ttc_actuation\":%s,\"applied_left\":%d,\"applied_right\":%d,\"ttc\":%s,\"radar_diag\":%s,\"web\":%s,\"adas\":%s,\"speaker\":%s}",
+             "\"requested_mode\":\"%s\",\"motion_state\":\"%s\",\"auto_stop_reason\":\"%s\",\"aeb_test_state\":%u,\"aeb_test_detail\":%u,\"aeb_test_pwm\":%u,\"aeb_test_valid\":%s,\"aeb_ttc_actuation\":%s,\"applied_left\":%d,\"applied_right\":%d,\"applied_age_ms\":%lu,\"ttc\":%s,\"radar_diag\":%s,\"web\":%s,\"adas\":%s,\"speaker\":%s}",
              st_req, st_eff, th_cmd, h_cmd, ml, mr,
              (unsigned long)cid, (unsigned long)cts,
              csrc, cmode, cvalid ? "true" : "false", (unsigned long)s_auto_epoch,
@@ -335,6 +335,7 @@ static esp_err_t status_handler(httpd_req_t *req) {
              auto_stop_reason, (unsigned)snap.aeb_test_state, (unsigned)snap.aeb_test_detail,
              (unsigned)snap.aeb_test_pwm, snap.ecu_online && snap.aeb_test_ms && ttc_now-snap.aeb_test_ms<=350U?"true":"false",
              snap.aeb_ttc_actuation?"true":"false", snap.applied_left, snap.applied_right,
+             (unsigned long)(snap.aeb_test_ms ? ttc_now-snap.aeb_test_ms : UINT32_MAX),
              ttc_json, radar_diag_json, web_metadata, adas_meta, speaker_meta);
     if (length < 0 || length >= status_capacity) {
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Status overflow");

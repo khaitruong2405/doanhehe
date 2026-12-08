@@ -159,3 +159,38 @@ class TestLKAPairedCenters(unittest.TestCase):
         self.assertIsNone(applied_pwm(dict(status,ecu_online=False)))
         self.assertIsNone(applied_pwm(dict(status,applied_left=True)))
         self.assertIsNone(applied_pwm({"ecu_online":True,"manual_left":-30,"manual_right":-30}))
+
+
+class TestLKAIndependentTracking(unittest.TestCase):
+    def test_nonoverlapping_rows(self):
+        from tool03_lka.main import select_lane
+        mask=np.zeros((240,320),np.uint8)
+        for a,b in [(75,105),(170,195)]:
+            mask[a:b,50:60]=255
+        for a,b in [(108,155),(198,238)]:
+            mask[a:b,250:260]=255
+        # Independent contiguous traces with different visible endpoints.
+        mask[75:195,50:60]=255
+        mask[108:238,250:260]=255
+        pair,state=select_lane(mask)
+        self.assertEqual(state,"FULL")
+        self.assertAlmostEqual(pair[0][0],154.5,places=1)
+
+    def test_single_side_requires_recent_pair_and_calibration(self):
+        from tool03_lka.main import select_lane
+        mask=np.zeros((240,320),np.uint8)
+        mask[:,50:60]=255
+        mask[:,250:260]=255
+        tracker={}
+        self.assertEqual(select_lane(mask,tracker,62.5)[1],"FULL")
+        mask[:,250:260]=0
+        self.assertEqual(select_lane(mask,tracker,0)[1],"LOST")
+        self.assertEqual(select_lane(mask,tracker,62.5)[1],"LEFT_ONLY")
+        tracker["stamp"]-=1
+        self.assertEqual(select_lane(mask,tracker,62.5)[1],"LOST")
+
+    def test_slew_and_limit(self):
+        from tool03_lka.main import slew_trim
+        self.assertAlmostEqual(slew_trim(0,15,.15,15),1.8)
+        self.assertAlmostEqual(slew_trim(8,-15,.15,15),6.2)
+        self.assertEqual(slew_trim(8,15,.15,5),5)
