@@ -1,0 +1,1 @@
+timestamp,tool,mode,cpu_pct,gpu_pct,ram_mb,vram_mb,cam_fps,proc_fps,infer_ms,frame_age_ms,http_latency_ms,cyd_resp_ms,conn_state,warn_state,lka_trim_state

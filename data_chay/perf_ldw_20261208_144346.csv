@@ -1,0 +1,6 @@
+timestamp,tool,mode,cpu_pct,gpu_pct,ram_mb,vram_mb,cam_fps,proc_fps,infer_ms,frame_age_ms,http_latency_ms,cyd_resp_ms,conn_state,warn_state,lka_trim_state
+2026-12-08T14:43:46.311,LDW,real,35.8,,57.2,,0,0.0,,,,0.0,NO_RECENT_ACK,LOST,OFF
+2026-12-08T14:43:46.836,LDW,real,67.0,,57.7,,0,0.0,,,,0.0,NO_RECENT_ACK,LOST,OFF
+2026-12-08T14:43:47.350,LDW,real,95.2,,57.7,,0,0.0,,,,0.0,NO_RECENT_ACK,LOST,OFF
+2026-12-08T14:43:47.864,LDW,real,62.1,,57.7,,0,0.0,,,,0.0,NO_RECENT_ACK,LOST,OFF
+2026-12-08T14:43:48.388,LDW,real,30.7,,57.7,,0,0.0,,,,0.0,NO_RECENT_ACK,LOST,OFF

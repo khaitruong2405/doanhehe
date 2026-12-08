@@ -1,8 +1,14 @@
 {
-  "top_w": 70,
-  "top_y": 74,
-  "bot_w": 81,
+  "top_w": 49,
+  "top_y": 59,
+  "bot_w": 91,
   "bot_y": 100,
   "white_thr": 120,
-  "ema_alpha": 0.15
+  "avg_frames": 9,
+  "gain": 0.36,
+  "deadband": 2,
+  "max_trim": 15,
+  "lane_width_pct": 100,
+  "cyd_host": "192.168.1.196",
+  "camera_ip": ""
 }

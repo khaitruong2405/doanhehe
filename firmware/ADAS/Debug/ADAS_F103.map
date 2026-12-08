@@ -240,6 +240,7 @@ Discarded input sections
  .group         0x00000000        0xc ./Core/Src/main.o
  .group         0x00000000        0xc ./Core/Src/main.o
  .group         0x00000000        0xc ./Core/Src/main.o
+ .group         0x00000000        0xc ./Core/Src/main.o
  .text          0x00000000        0x0 ./Core/Src/main.o
  .data          0x00000000        0x0 ./Core/Src/main.o
  .bss           0x00000000        0x0 ./Core/Src/main.o
@@ -334,7 +335,7 @@ Discarded input sections
  .data          0x00000000        0x0 ./Core/Src/motor_control.o
  .bss           0x00000000        0x0 ./Core/Src/motor_control.o
  .text.Motor_SetDirect
-                0x00000000       0x54 ./Core/Src/motor_control.o
+                0x00000000       0x80 ./Core/Src/motor_control.o
  .text.Motor_SetOverride
                 0x00000000       0x20 ./Core/Src/motor_control.o
  .text.Motor_GetOverride
@@ -346,7 +347,7 @@ Discarded input sections
  .text.Motor_GetUserPair
                 0x00000000       0x30 ./Core/Src/motor_control.o
  .text.Motor_ResumeUser
-                0x00000000       0x48 ./Core/Src/motor_control.o
+                0x00000000       0x64 ./Core/Src/motor_control.o
  .debug_macro   0x00000000      0xaa8 ./Core/Src/motor_control.o
  .debug_macro   0x00000000      0x21b ./Core/Src/motor_control.o
  .debug_macro   0x00000000       0x2e ./Core/Src/motor_control.o
@@ -383,7 +384,7 @@ Discarded input sections
  .debug_macro   0x00000000      0x8ed ./Core/Src/motor_control.o
  .debug_macro   0x00000000      0x28e ./Core/Src/motor_control.o
  .debug_macro   0x00000000       0x83 ./Core/Src/motor_control.o
- .debug_macro   0x00000000       0x22 ./Core/Src/motor_control.o
+ .debug_macro   0x00000000       0x40 ./Core/Src/motor_control.o
  .debug_macro   0x00000000       0x74 ./Core/Src/motor_control.o
  .debug_macro   0x00000000       0x24 ./Core/Src/motor_control.o
  .debug_macro   0x00000000       0x3c ./Core/Src/motor_control.o
@@ -436,8 +437,6 @@ Discarded input sections
  .text          0x00000000        0x0 ./Core/Src/radar.o
  .data          0x00000000        0x0 ./Core/Src/radar.o
  .bss           0x00000000        0x0 ./Core/Src/radar.o
- .text.Radar_Distance
-                0x00000000       0x28 ./Core/Src/radar.o
  .debug_macro   0x00000000      0xaa8 ./Core/Src/radar.o
  .debug_macro   0x00000000      0x21b ./Core/Src/radar.o
  .debug_macro   0x00000000       0x2e ./Core/Src/radar.o
@@ -606,6 +605,7 @@ Discarded input sections
  .group         0x00000000        0xc ./Core/Src/stm32f1xx_it.o
  .group         0x00000000        0xc ./Core/Src/stm32f1xx_it.o
  .group         0x00000000        0xc ./Core/Src/stm32f1xx_it.o
+ .group         0x00000000        0xc ./Core/Src/stm32f1xx_it.o
  .text          0x00000000        0x0 ./Core/Src/stm32f1xx_it.o
  .data          0x00000000        0x0 ./Core/Src/stm32f1xx_it.o
  .bss           0x00000000        0x0 ./Core/Src/stm32f1xx_it.o
@@ -659,6 +659,7 @@ Discarded input sections
  .debug_macro   0x00000000      0x1de ./Core/Src/stm32f1xx_it.o
  .debug_macro   0x00000000       0x10 ./Core/Src/stm32f1xx_it.o
  .debug_macro   0x00000000       0x35 ./Core/Src/stm32f1xx_it.o
+ .debug_macro   0x00000000       0x10 ./Core/Src/stm32f1xx_it.o
  .group         0x00000000        0xc ./Core/Src/syscalls.o
  .group         0x00000000        0xc ./Core/Src/syscalls.o
  .group         0x00000000        0xc ./Core/Src/syscalls.o
@@ -3140,7 +3141,7 @@ LOAD d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtn.o
                 0x08000000                g_pfnVectors
                 0x0800010c                        . = ALIGN (0x4)
 
-.text           0x0800010c     0x5230
+.text           0x0800010c     0x5ffc
                 0x0800010c                        . = ALIGN (0x4)
  *(.text)
  .text          0x0800010c      0x10c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-snprintf.o)
@@ -3217,400 +3218,429 @@ LOAD d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtn.o
                 0x08001664      0x164 ./Core/Src/main.o
  .text.ADAS_SelfTest
                 0x080017c8       0xd8 ./Core/Src/main.o
- .text.main     0x080018a0      0x2b4 ./Core/Src/main.o
+ .text.main     0x080018a0      0x598 ./Core/Src/main.o
                 0x080018a0                main
  .text.SystemClock_Config
-                0x08001b54       0x8a ./Core/Src/main.o
-                0x08001b54                SystemClock_Config
- *fill*         0x08001bde        0x2 
+                0x08001e38       0x8a ./Core/Src/main.o
+                0x08001e38                SystemClock_Config
+ *fill*         0x08001ec2        0x2 
  .text.MX_USART2_UART_Init
-                0x08001be0       0x54 ./Core/Src/main.o
+                0x08001ec4       0x54 ./Core/Src/main.o
  .text.UART2_SendString
-                0x08001c34       0x1c ./Core/Src/main.o
+                0x08001f18       0x1c ./Core/Src/main.o
  .text.MX_TIM2_Init
-                0x08001c50       0x98 ./Core/Src/main.o
+                0x08001f34       0x98 ./Core/Src/main.o
  .text.MX_GPIO_Init
-                0x08001ce8      0x150 ./Core/Src/main.o
+                0x08001fcc      0x150 ./Core/Src/main.o
  .text.Error_Handler
-                0x08001e38       0x10 ./Core/Src/main.o
-                0x08001e38                Error_Handler
+                0x0800211c       0x10 ./Core/Src/main.o
+                0x0800211c                Error_Handler
  .text.TIM3_IRQHandler
-                0x08001e48       0xfc ./Core/Src/motor_control.o
-                0x08001e48                TIM3_IRQHandler
+                0x0800212c       0xfc ./Core/Src/motor_control.o
+                0x0800212c                TIM3_IRQHandler
  .text.Motor_Init
-                0x08001f44      0x11c ./Core/Src/motor_control.o
-                0x08001f44                Motor_Init
+                0x08002228      0x11c ./Core/Src/motor_control.o
+                0x08002228                Motor_Init
  .text.parse_percent
-                0x08002060       0xb4 ./Core/Src/motor_control.o
+                0x08002344       0xb4 ./Core/Src/motor_control.o
  .text.Motor_OnLine
-                0x08002114      0x414 ./Core/Src/motor_control.o
-                0x08002114                Motor_OnLine
+                0x080023f8      0x640 ./Core/Src/motor_control.o
+                0x080023f8                Motor_OnLine
  .text.Motor_EmergencyStop
-                0x08002528       0x88 ./Core/Src/motor_control.o
-                0x08002528                Motor_EmergencyStop
+                0x08002a38       0xa8 ./Core/Src/motor_control.o
+                0x08002a38                Motor_EmergencyStop
  .text.clamp_percent
-                0x080025b0       0x30 ./Core/Src/motor_control.o
+                0x08002ae0       0x30 ./Core/Src/motor_control.o
  .text.AEB_LimitForwardPwm
-                0x080025e0       0xd4 ./Core/Src/motor_control.o
+                0x08002b10       0xd4 ./Core/Src/motor_control.o
  .text.Motor_Process
-                0x080026b4      0x200 ./Core/Src/motor_control.o
-                0x080026b4                Motor_Process
+                0x08002be4      0x4a8 ./Core/Src/motor_control.o
+                0x08002be4                Motor_Process
+ .text.ttc_reset
+                0x0800308c       0x44 ./Core/Src/radar.o
+ .text.ttc_sample
+                0x080030d0      0x110 ./Core/Src/radar.o
+ .text.Radar_TtcStationaryMs
+                0x080031e0       0xb4 ./Core/Src/radar.o
+                0x080031e0                Radar_TtcStationaryMs
+ .text.Radar_TtcShadowUpdate
+                0x08003294       0xc4 ./Core/Src/radar.o
+                0x08003294                Radar_TtcShadowUpdate
+ .text.range_limit
+                0x08003358       0x24 ./Core/Src/radar.o
  .text.delay_us
-                0x080028b4       0x3c ./Core/Src/radar.o
+                0x0800337c       0x3c ./Core/Src/radar.o
  .text.Radar_Init
-                0x080028f0      0x22c ./Core/Src/radar.o
-                0x080028f0                Radar_Init
+                0x080033b8      0x254 ./Core/Src/radar.o
+                0x080033b8                Radar_Init
  .text.Radar_OnEdge
-                0x08002b1c       0x9c ./Core/Src/radar.o
-                0x08002b1c                Radar_OnEdge
+                0x0800360c       0x9c ./Core/Src/radar.o
+                0x0800360c                Radar_OnEdge
  .text.HAL_GPIO_EXTI_Callback
-                0x08002bb8       0x1a ./Core/Src/radar.o
-                0x08002bb8                HAL_GPIO_EXTI_Callback
- *fill*         0x08002bd2        0x2 
- .text.publish  0x08002bd4      0x2d8 ./Core/Src/radar.o
+                0x080036a8       0x1a ./Core/Src/radar.o
+                0x080036a8                HAL_GPIO_EXTI_Callback
+ *fill*         0x080036c2        0x2 
+ .text.publish  0x080036c4      0x39c ./Core/Src/radar.o
  .text.Radar_Process
-                0x08002eac      0x220 ./Core/Src/radar.o
-                0x08002eac                Radar_Process
+                0x08003a60      0x21c ./Core/Src/radar.o
+                0x08003a60                Radar_Process
  .text.fresh_distance
-                0x080030cc       0x64 ./Core/Src/radar.o
+                0x08003c7c       0x98 ./Core/Src/radar.o
+ .text.Radar_Distance
+                0x08003d14       0x28 ./Core/Src/radar.o
+                0x08003d14                Radar_Distance
  .text.Radar_SafetyDistance
-                0x08003130       0x8c ./Core/Src/radar.o
-                0x08003130                Radar_SafetyDistance
+                0x08003d3c       0x9c ./Core/Src/radar.o
+                0x08003d3c                Radar_SafetyDistance
+ .text.Radar_FrontDistanceWithMask
+                0x08003dd8       0xa0 ./Core/Src/radar.o
+                0x08003dd8                Radar_FrontDistanceWithMask
  .text.Radar_FrontDistance
-                0x080031bc       0x72 ./Core/Src/radar.o
-                0x080031bc                Radar_FrontDistance
+                0x08003e78       0x10 ./Core/Src/radar.o
+                0x08003e78                Radar_FrontDistance
+ .text.Radar_Diagnostic
+                0x08003e88       0xbc ./Core/Src/radar.o
+                0x08003e88                Radar_Diagnostic
+ .text.Radar_RecordFault
+                0x08003f44       0x90 ./Core/Src/radar.o
+                0x08003f44                Radar_RecordFault
  .text.Radar_RearDistance
-                0x0800322e       0x10 ./Core/Src/radar.o
-                0x0800322e                Radar_RearDistance
- *fill*         0x0800323e        0x2 
+                0x08003fd4       0x10 ./Core/Src/radar.o
+                0x08003fd4                Radar_RearDistance
  .text.Radar_SetEnabled
-                0x08003240      0x108 ./Core/Src/radar.o
-                0x08003240                Radar_SetEnabled
+                0x08003fe4      0x134 ./Core/Src/radar.o
+                0x08003fe4                Radar_SetEnabled
  .text.HAL_MspInit
-                0x08003348       0x64 ./Core/Src/stm32f1xx_hal_msp.o
-                0x08003348                HAL_MspInit
+                0x08004118       0x64 ./Core/Src/stm32f1xx_hal_msp.o
+                0x08004118                HAL_MspInit
  .text.HAL_TIM_Base_MspInit
-                0x080033ac       0x38 ./Core/Src/stm32f1xx_hal_msp.o
-                0x080033ac                HAL_TIM_Base_MspInit
+                0x0800417c       0x38 ./Core/Src/stm32f1xx_hal_msp.o
+                0x0800417c                HAL_TIM_Base_MspInit
  .text.HAL_UART_MspInit
-                0x080033e4       0xa4 ./Core/Src/stm32f1xx_hal_msp.o
-                0x080033e4                HAL_UART_MspInit
+                0x080041b4       0xa4 ./Core/Src/stm32f1xx_hal_msp.o
+                0x080041b4                HAL_UART_MspInit
  .text.NMI_Handler
-                0x08003488        0x8 ./Core/Src/stm32f1xx_it.o
-                0x08003488                NMI_Handler
+                0x08004258        0x8 ./Core/Src/stm32f1xx_it.o
+                0x08004258                NMI_Handler
  .text.HardFault_Handler
-                0x08003490        0x8 ./Core/Src/stm32f1xx_it.o
-                0x08003490                HardFault_Handler
+                0x08004260        0x8 ./Core/Src/stm32f1xx_it.o
+                0x08004260                HardFault_Handler
  .text.MemManage_Handler
-                0x08003498        0x8 ./Core/Src/stm32f1xx_it.o
-                0x08003498                MemManage_Handler
+                0x08004268        0x8 ./Core/Src/stm32f1xx_it.o
+                0x08004268                MemManage_Handler
  .text.BusFault_Handler
-                0x080034a0        0x8 ./Core/Src/stm32f1xx_it.o
-                0x080034a0                BusFault_Handler
+                0x08004270        0x8 ./Core/Src/stm32f1xx_it.o
+                0x08004270                BusFault_Handler
  .text.UsageFault_Handler
-                0x080034a8        0x8 ./Core/Src/stm32f1xx_it.o
-                0x080034a8                UsageFault_Handler
+                0x08004278        0x8 ./Core/Src/stm32f1xx_it.o
+                0x08004278                UsageFault_Handler
  .text.SVC_Handler
-                0x080034b0        0xc ./Core/Src/stm32f1xx_it.o
-                0x080034b0                SVC_Handler
+                0x08004280        0xc ./Core/Src/stm32f1xx_it.o
+                0x08004280                SVC_Handler
  .text.DebugMon_Handler
-                0x080034bc        0xc ./Core/Src/stm32f1xx_it.o
-                0x080034bc                DebugMon_Handler
+                0x0800428c        0xc ./Core/Src/stm32f1xx_it.o
+                0x0800428c                DebugMon_Handler
  .text.PendSV_Handler
-                0x080034c8        0xc ./Core/Src/stm32f1xx_it.o
-                0x080034c8                PendSV_Handler
+                0x08004298        0xc ./Core/Src/stm32f1xx_it.o
+                0x08004298                PendSV_Handler
  .text.SysTick_Handler
-                0x080034d4        0xc ./Core/Src/stm32f1xx_it.o
-                0x080034d4                SysTick_Handler
+                0x080042a4        0xc ./Core/Src/stm32f1xx_it.o
+                0x080042a4                SysTick_Handler
  .text.cfg4_hex
-                0x080034e0       0x76 ./Core/Src/stm32f1xx_it.o
- *fill*         0x08003556        0x2 
+                0x080042b0       0x76 ./Core/Src/stm32f1xx_it.o
+ *fill*         0x08004326        0x2 
  .text.apply_cfg4
-                0x08003558      0x108 ./Core/Src/stm32f1xx_it.o
+                0x08004328      0x108 ./Core/Src/stm32f1xx_it.o
  .text.USART2_IRQHandler
-                0x08003660      0x268 ./Core/Src/stm32f1xx_it.o
-                0x08003660                USART2_IRQHandler
+                0x08004430      0x268 ./Core/Src/stm32f1xx_it.o
+                0x08004430                USART2_IRQHandler
  .text.EXTI9_5_IRQHandler
-                0x080038c8       0x16 ./Core/Src/stm32f1xx_it.o
-                0x080038c8                EXTI9_5_IRQHandler
+                0x08004698       0x14 ./Core/Src/stm32f1xx_it.o
+                0x08004698                EXTI9_5_IRQHandler
  .text.EXTI15_10_IRQHandler
-                0x080038de       0x10 ./Core/Src/stm32f1xx_it.o
-                0x080038de                EXTI15_10_IRQHandler
- *fill*         0x080038ee        0x2 
- .text._sbrk    0x080038f0       0x6c ./Core/Src/sysmem.o
-                0x080038f0                _sbrk
+                0x080046ac       0x10 ./Core/Src/stm32f1xx_it.o
+                0x080046ac                EXTI15_10_IRQHandler
+ .text._sbrk    0x080046bc       0x6c ./Core/Src/sysmem.o
+                0x080046bc                _sbrk
  .text.SystemInit
-                0x0800395c        0xc ./Core/Src/system_stm32f1xx.o
-                0x0800395c                SystemInit
- .text.enqueue  0x08003968      0x130 ./Core/Src/uart_link.o
+                0x08004728        0xc ./Core/Src/system_stm32f1xx.o
+                0x08004728                SystemInit
+ .text.enqueue  0x08004734      0x130 ./Core/Src/uart_link.o
  .text.UartLink_Send
-                0x08003a98       0x1e ./Core/Src/uart_link.o
-                0x08003a98                UartLink_Send
+                0x08004864       0x1e ./Core/Src/uart_link.o
+                0x08004864                UartLink_Send
  .text.UartLink_SendLine
-                0x08003ab6       0x1e ./Core/Src/uart_link.o
-                0x08003ab6                UartLink_SendLine
+                0x08004882       0x1e ./Core/Src/uart_link.o
+                0x08004882                UartLink_SendLine
  .text.UartLink_TxIRQ
-                0x08003ad4       0xa8 ./Core/Src/uart_link.o
-                0x08003ad4                UartLink_TxIRQ
+                0x080048a0       0xa8 ./Core/Src/uart_link.o
+                0x080048a0                UartLink_TxIRQ
  .text.Reset_Handler
-                0x08003b7c       0x48 ./Core/Startup/startup_stm32f103c8tx.o
-                0x08003b7c                Reset_Handler
+                0x08004948       0x48 ./Core/Startup/startup_stm32f103c8tx.o
+                0x08004948                Reset_Handler
  .text.Default_Handler
-                0x08003bc4        0x2 ./Core/Startup/startup_stm32f103c8tx.o
-                0x08003bc4                RTC_Alarm_IRQHandler
-                0x08003bc4                EXTI2_IRQHandler
-                0x08003bc4                TIM1_CC_IRQHandler
-                0x08003bc4                PVD_IRQHandler
-                0x08003bc4                EXTI3_IRQHandler
-                0x08003bc4                EXTI0_IRQHandler
-                0x08003bc4                I2C2_EV_IRQHandler
-                0x08003bc4                ADC1_2_IRQHandler
-                0x08003bc4                SPI1_IRQHandler
-                0x08003bc4                TAMPER_IRQHandler
-                0x08003bc4                DMA1_Channel4_IRQHandler
-                0x08003bc4                USART3_IRQHandler
-                0x08003bc4                RTC_IRQHandler
-                0x08003bc4                DMA1_Channel7_IRQHandler
-                0x08003bc4                CAN1_RX1_IRQHandler
-                0x08003bc4                TIM4_IRQHandler
-                0x08003bc4                I2C1_EV_IRQHandler
-                0x08003bc4                DMA1_Channel6_IRQHandler
-                0x08003bc4                RCC_IRQHandler
-                0x08003bc4                TIM1_TRG_COM_IRQHandler
-                0x08003bc4                DMA1_Channel1_IRQHandler
-                0x08003bc4                Default_Handler
-                0x08003bc4                SPI2_IRQHandler
-                0x08003bc4                DMA1_Channel5_IRQHandler
-                0x08003bc4                EXTI4_IRQHandler
-                0x08003bc4                USB_LP_CAN1_RX0_IRQHandler
-                0x08003bc4                USB_HP_CAN1_TX_IRQHandler
-                0x08003bc4                DMA1_Channel3_IRQHandler
-                0x08003bc4                TIM1_UP_IRQHandler
-                0x08003bc4                WWDG_IRQHandler
-                0x08003bc4                TIM2_IRQHandler
-                0x08003bc4                TIM1_BRK_IRQHandler
-                0x08003bc4                EXTI1_IRQHandler
-                0x08003bc4                I2C2_ER_IRQHandler
-                0x08003bc4                DMA1_Channel2_IRQHandler
-                0x08003bc4                CAN1_SCE_IRQHandler
-                0x08003bc4                FLASH_IRQHandler
-                0x08003bc4                USART1_IRQHandler
-                0x08003bc4                I2C1_ER_IRQHandler
-                0x08003bc4                USBWakeUp_IRQHandler
- *fill*         0x08003bc6        0x2 
+                0x08004990        0x2 ./Core/Startup/startup_stm32f103c8tx.o
+                0x08004990                RTC_Alarm_IRQHandler
+                0x08004990                EXTI2_IRQHandler
+                0x08004990                TIM1_CC_IRQHandler
+                0x08004990                PVD_IRQHandler
+                0x08004990                EXTI3_IRQHandler
+                0x08004990                EXTI0_IRQHandler
+                0x08004990                I2C2_EV_IRQHandler
+                0x08004990                ADC1_2_IRQHandler
+                0x08004990                SPI1_IRQHandler
+                0x08004990                TAMPER_IRQHandler
+                0x08004990                DMA1_Channel4_IRQHandler
+                0x08004990                USART3_IRQHandler
+                0x08004990                RTC_IRQHandler
+                0x08004990                DMA1_Channel7_IRQHandler
+                0x08004990                CAN1_RX1_IRQHandler
+                0x08004990                TIM4_IRQHandler
+                0x08004990                I2C1_EV_IRQHandler
+                0x08004990                DMA1_Channel6_IRQHandler
+                0x08004990                RCC_IRQHandler
+                0x08004990                TIM1_TRG_COM_IRQHandler
+                0x08004990                DMA1_Channel1_IRQHandler
+                0x08004990                Default_Handler
+                0x08004990                SPI2_IRQHandler
+                0x08004990                DMA1_Channel5_IRQHandler
+                0x08004990                EXTI4_IRQHandler
+                0x08004990                USB_LP_CAN1_RX0_IRQHandler
+                0x08004990                USB_HP_CAN1_TX_IRQHandler
+                0x08004990                DMA1_Channel3_IRQHandler
+                0x08004990                TIM1_UP_IRQHandler
+                0x08004990                WWDG_IRQHandler
+                0x08004990                TIM2_IRQHandler
+                0x08004990                TIM1_BRK_IRQHandler
+                0x08004990                EXTI1_IRQHandler
+                0x08004990                I2C2_ER_IRQHandler
+                0x08004990                DMA1_Channel2_IRQHandler
+                0x08004990                CAN1_SCE_IRQHandler
+                0x08004990                FLASH_IRQHandler
+                0x08004990                USART1_IRQHandler
+                0x08004990                I2C1_ER_IRQHandler
+                0x08004990                USBWakeUp_IRQHandler
+ *fill*         0x08004992        0x2 
  .text.HAL_Init
-                0x08003bc8       0x2c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
-                0x08003bc8                HAL_Init
+                0x08004994       0x2c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
+                0x08004994                HAL_Init
  .text.HAL_InitTick
-                0x08003bf4       0x60 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
-                0x08003bf4                HAL_InitTick
+                0x080049c0       0x60 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
+                0x080049c0                HAL_InitTick
  .text.HAL_IncTick
-                0x08003c54       0x24 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
-                0x08003c54                HAL_IncTick
+                0x08004a20       0x24 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
+                0x08004a20                HAL_IncTick
  .text.HAL_GetTick
-                0x08003c78       0x14 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
-                0x08003c78                HAL_GetTick
+                0x08004a44       0x14 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
+                0x08004a44                HAL_GetTick
  .text.HAL_Delay
-                0x08003c8c       0x48 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
-                0x08003c8c                HAL_Delay
+                0x08004a58       0x48 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
+                0x08004a58                HAL_Delay
  .text.__NVIC_SetPriorityGrouping
-                0x08003cd4       0x48 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+                0x08004aa0       0x48 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
  .text.__NVIC_GetPriorityGrouping
-                0x08003d1c       0x1c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+                0x08004ae8       0x1c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
  .text.__NVIC_EnableIRQ
-                0x08003d38       0x38 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+                0x08004b04       0x38 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
  .text.__NVIC_DisableIRQ
-                0x08003d70       0x48 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+                0x08004b3c       0x48 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
  .text.__NVIC_SetPriority
-                0x08003db8       0x54 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+                0x08004b84       0x54 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
  .text.NVIC_EncodePriority
-                0x08003e0c       0x64 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+                0x08004bd8       0x64 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
  .text.SysTick_Config
-                0x08003e70       0x44 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+                0x08004c3c       0x44 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
  .text.HAL_NVIC_SetPriorityGrouping
-                0x08003eb4       0x16 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
-                0x08003eb4                HAL_NVIC_SetPriorityGrouping
+                0x08004c80       0x16 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+                0x08004c80                HAL_NVIC_SetPriorityGrouping
  .text.HAL_NVIC_SetPriority
-                0x08003eca       0x38 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
-                0x08003eca                HAL_NVIC_SetPriority
+                0x08004c96       0x38 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+                0x08004c96                HAL_NVIC_SetPriority
  .text.HAL_NVIC_EnableIRQ
-                0x08003f02       0x1c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
-                0x08003f02                HAL_NVIC_EnableIRQ
+                0x08004cce       0x1c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+                0x08004cce                HAL_NVIC_EnableIRQ
  .text.HAL_NVIC_DisableIRQ
-                0x08003f1e       0x1c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
-                0x08003f1e                HAL_NVIC_DisableIRQ
+                0x08004cea       0x1c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+                0x08004cea                HAL_NVIC_DisableIRQ
  .text.HAL_SYSTICK_Config
-                0x08003f3a       0x18 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
-                0x08003f3a                HAL_SYSTICK_Config
- *fill*         0x08003f52        0x2 
+                0x08004d06       0x18 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+                0x08004d06                HAL_SYSTICK_Config
+ *fill*         0x08004d1e        0x2 
  .text.HAL_GPIO_Init
-                0x08003f54      0x308 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
-                0x08003f54                HAL_GPIO_Init
+                0x08004d20      0x308 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
+                0x08004d20                HAL_GPIO_Init
  .text.HAL_GPIO_ReadPin
-                0x0800425c       0x2e ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
-                0x0800425c                HAL_GPIO_ReadPin
+                0x08005028       0x2e ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
+                0x08005028                HAL_GPIO_ReadPin
  .text.HAL_GPIO_WritePin
-                0x0800428a       0x30 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
-                0x0800428a                HAL_GPIO_WritePin
+                0x08005056       0x30 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
+                0x08005056                HAL_GPIO_WritePin
  .text.HAL_GPIO_TogglePin
-                0x080042ba       0x32 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
-                0x080042ba                HAL_GPIO_TogglePin
+                0x08005086       0x32 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
+                0x08005086                HAL_GPIO_TogglePin
  .text.HAL_GPIO_EXTI_IRQHandler
-                0x080042ec       0x30 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
-                0x080042ec                HAL_GPIO_EXTI_IRQHandler
+                0x080050b8       0x30 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
+                0x080050b8                HAL_GPIO_EXTI_IRQHandler
  .text.HAL_RCC_OscConfig
-                0x0800431c      0x504 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
-                0x0800431c                HAL_RCC_OscConfig
+                0x080050e8      0x504 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
+                0x080050e8                HAL_RCC_OscConfig
  .text.HAL_RCC_ClockConfig
-                0x08004820      0x1d4 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
-                0x08004820                HAL_RCC_ClockConfig
+                0x080055ec      0x1d4 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
+                0x080055ec                HAL_RCC_ClockConfig
  .text.HAL_RCC_GetSysClockFreq
-                0x080049f4       0xa8 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
-                0x080049f4                HAL_RCC_GetSysClockFreq
+                0x080057c0       0xa8 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
+                0x080057c0                HAL_RCC_GetSysClockFreq
  .text.HAL_RCC_GetHCLKFreq
-                0x08004a9c       0x14 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
-                0x08004a9c                HAL_RCC_GetHCLKFreq
+                0x08005868       0x14 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
+                0x08005868                HAL_RCC_GetHCLKFreq
  .text.HAL_RCC_GetPCLK1Freq
-                0x08004ab0       0x28 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
-                0x08004ab0                HAL_RCC_GetPCLK1Freq
+                0x0800587c       0x28 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
+                0x0800587c                HAL_RCC_GetPCLK1Freq
  .text.HAL_RCC_GetPCLK2Freq
-                0x08004ad8       0x28 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
-                0x08004ad8                HAL_RCC_GetPCLK2Freq
+                0x080058a4       0x28 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
+                0x080058a4                HAL_RCC_GetPCLK2Freq
  .text.RCC_Delay
-                0x08004b00       0x3c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
+                0x080058cc       0x3c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
  .text.HAL_TIM_Base_Init
-                0x08004b3c       0x9e ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
-                0x08004b3c                HAL_TIM_Base_Init
- *fill*         0x08004bda        0x2 
+                0x08005908       0x9e ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
+                0x08005908                HAL_TIM_Base_Init
+ *fill*         0x080059a6        0x2 
  .text.HAL_TIM_Base_Start
-                0x08004bdc       0x94 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
-                0x08004bdc                HAL_TIM_Base_Start
+                0x080059a8       0x94 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
+                0x080059a8                HAL_TIM_Base_Start
  .text.HAL_TIM_Base_Start_IT
-                0x08004c70       0xa4 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
-                0x08004c70                HAL_TIM_Base_Start_IT
+                0x08005a3c       0xa4 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
+                0x08005a3c                HAL_TIM_Base_Start_IT
  .text.HAL_TIM_ConfigClockSource
-                0x08004d14      0x18e ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
-                0x08004d14                HAL_TIM_ConfigClockSource
- *fill*         0x08004ea2        0x2 
+                0x08005ae0      0x18e ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
+                0x08005ae0                HAL_TIM_ConfigClockSource
+ *fill*         0x08005c6e        0x2 
  .text.TIM_Base_SetConfig
-                0x08004ea4       0xdc ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
-                0x08004ea4                TIM_Base_SetConfig
+                0x08005c70       0xdc ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
+                0x08005c70                TIM_Base_SetConfig
  .text.TIM_TI1_ConfigInputStage
-                0x08004f80       0x5c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
+                0x08005d4c       0x5c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
  .text.TIM_TI2_ConfigInputStage
-                0x08004fdc       0x5e ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
+                0x08005da8       0x5e ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
  .text.TIM_ITRx_SetConfig
-                0x0800503a       0x34 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
+                0x08005e06       0x34 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
  .text.TIM_ETR_SetConfig
-                0x0800506e       0x3e ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
-                0x0800506e                TIM_ETR_SetConfig
+                0x08005e3a       0x3e ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
+                0x08005e3a                TIM_ETR_SetConfig
  .text.HAL_TIMEx_MasterConfigSynchronization
-                0x080050ac       0xbc ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
-                0x080050ac                HAL_TIMEx_MasterConfigSynchronization
+                0x08005e78       0xbc ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
+                0x08005e78                HAL_TIMEx_MasterConfigSynchronization
  .text.HAL_UART_Init
-                0x08005168       0xa0 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
-                0x08005168                HAL_UART_Init
+                0x08005f34       0xa0 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
+                0x08005f34                HAL_UART_Init
  .text.UART_SetConfig
-                0x08005208      0x11c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
+                0x08005fd4      0x11c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
  *(.glue_7)
- .glue_7        0x08005324        0x0 linker stubs
+ .glue_7        0x080060f0        0x0 linker stubs
  *(.glue_7t)
- .glue_7t       0x08005324        0x0 linker stubs
+ .glue_7t       0x080060f0        0x0 linker stubs
  *(.eh_frame)
- .eh_frame      0x08005324        0x0 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtbegin.o
+ .eh_frame      0x080060f0        0x0 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtbegin.o
  *(.init)
- .init          0x08005324        0x4 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crti.o
-                0x08005324                _init
- .init          0x08005328        0x8 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtn.o
+ .init          0x080060f0        0x4 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crti.o
+                0x080060f0                _init
+ .init          0x080060f4        0x8 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtn.o
  *(.fini)
- .fini          0x08005330        0x4 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crti.o
-                0x08005330                _fini
- .fini          0x08005334        0x8 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtn.o
-                0x0800533c                        . = ALIGN (0x4)
-                0x0800533c                        _etext = .
+ .fini          0x080060fc        0x4 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crti.o
+                0x080060fc                _fini
+ .fini          0x08006100        0x8 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtn.o
+                0x08006108                        . = ALIGN (0x4)
+                0x08006108                        _etext = .
 
-.vfp11_veneer   0x0800533c        0x0
- .vfp11_veneer  0x0800533c        0x0 linker stubs
+.vfp11_veneer   0x08006108        0x0
+ .vfp11_veneer  0x08006108        0x0 linker stubs
 
-.v4_bx          0x0800533c        0x0
- .v4_bx         0x0800533c        0x0 linker stubs
+.v4_bx          0x08006108        0x0
+ .v4_bx         0x08006108        0x0 linker stubs
 
-.iplt           0x0800533c        0x0
- .iplt          0x0800533c        0x0 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtbegin.o
+.iplt           0x08006108        0x0
+ .iplt          0x08006108        0x0 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtbegin.o
 
-.rodata         0x0800533c      0x1f8
-                0x0800533c                        . = ALIGN (0x4)
+.rodata         0x08006108      0x2cc
+                0x08006108                        . = ALIGN (0x4)
  *(.rodata)
- .rodata        0x0800533c       0x74 ./Core/Src/main.o
- .rodata        0x080053b0       0x5b ./Core/Src/motor_control.o
- *fill*         0x0800540b        0x1 
- .rodata        0x0800540c       0x90 ./Core/Src/stm32f1xx_it.o
+ .rodata        0x08006108       0xf1 ./Core/Src/main.o
+ *fill*         0x080061f9        0x3 
+ .rodata        0x080061fc       0x87 ./Core/Src/motor_control.o
+ *fill*         0x08006283        0x1 
+ .rodata        0x08006284       0x14 ./Core/Src/radar.o
+ .rodata        0x08006298       0x90 ./Core/Src/stm32f1xx_it.o
  *(.rodata*)
- .rodata.pins   0x0800549c       0x30 ./Core/Src/radar.o
+ .rodata.pins   0x08006328       0x30 ./Core/Src/radar.o
+ .rodata.radar_sequence
+                0x08006358        0x4 ./Core/Src/radar.o
+ .rodata.speed.0
+                0x0800635c        0xe ./Core/Src/radar.o
+ *fill*         0x0800636a        0x2 
  .rodata.AHBPrescTable
-                0x080054cc       0x10 ./Core/Src/system_stm32f1xx.o
-                0x080054cc                AHBPrescTable
+                0x0800636c       0x10 ./Core/Src/system_stm32f1xx.o
+                0x0800636c                AHBPrescTable
  .rodata.APBPrescTable
-                0x080054dc        0x8 ./Core/Src/system_stm32f1xx.o
-                0x080054dc                APBPrescTable
+                0x0800637c        0x8 ./Core/Src/system_stm32f1xx.o
+                0x0800637c                APBPrescTable
  .rodata.aPLLMULFactorTable.1
-                0x080054e4       0x10 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
+                0x08006384       0x10 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
  .rodata.aPredivFactorTable.0
-                0x080054f4        0x2 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
- *fill*         0x080054f6        0x2 
+                0x08006394        0x2 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
+ *fill*         0x08006396        0x2 
  .rodata.str1.4
-                0x080054f8       0x39 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
+                0x08006398       0x39 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
                                  0x13 (size before relaxing)
  .rodata.str1.4
-                0x08005531       0x25 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
-                0x08005558                        . = ALIGN (0x4)
- *fill*         0x08005531        0x3 
+                0x080063d1       0x25 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
+                0x080063f8                        . = ALIGN (0x4)
+ *fill*         0x080063d1        0x3 
 
-.ARM.extab      0x08005534        0x0
-                0x08005534                        . = ALIGN (0x4)
+.ARM.extab      0x080063d4        0x0
+                0x080063d4                        . = ALIGN (0x4)
  *(.ARM.extab* .gnu.linkonce.armextab.*)
-                0x08005534                        . = ALIGN (0x4)
+                0x080063d4                        . = ALIGN (0x4)
 
-.ARM            0x08005534        0x8
-                0x08005534                        . = ALIGN (0x4)
-                0x08005534                        __exidx_start = .
+.ARM            0x080063d4        0x8
+                0x080063d4                        . = ALIGN (0x4)
+                0x080063d4                        __exidx_start = .
  *(.ARM.exidx*)
- .ARM.exidx     0x08005534        0x8 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strcmp.o)
- .ARM.exidx     0x0800553c        0x0 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memcpy.o)
+ .ARM.exidx     0x080063d4        0x8 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strcmp.o)
+ .ARM.exidx     0x080063dc        0x0 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memcpy.o)
                                   0x8 (size before relaxing)
-                0x0800553c                        __exidx_end = .
-                0x0800553c                        . = ALIGN (0x4)
+                0x080063dc                        __exidx_end = .
+                0x080063dc                        . = ALIGN (0x4)
 
-.rel.dyn        0x0800553c        0x0
- .rel.iplt      0x0800553c        0x0 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtbegin.o
+.rel.dyn        0x080063dc        0x0
+ .rel.iplt      0x080063dc        0x0 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtbegin.o
 
-.preinit_array  0x0800553c        0x0
-                0x0800553c                        . = ALIGN (0x4)
-                0x0800553c                        PROVIDE (__preinit_array_start = .)
+.preinit_array  0x080063dc        0x0
+                0x080063dc                        . = ALIGN (0x4)
+                0x080063dc                        PROVIDE (__preinit_array_start = .)
  *(.preinit_array*)
-                0x0800553c                        PROVIDE (__preinit_array_end = .)
-                0x0800553c                        . = ALIGN (0x4)
+                0x080063dc                        PROVIDE (__preinit_array_end = .)
+                0x080063dc                        . = ALIGN (0x4)
 
-.init_array     0x0800553c        0x4
-                0x0800553c                        . = ALIGN (0x4)
-                0x0800553c                        PROVIDE (__init_array_start = .)
+.init_array     0x080063dc        0x4
+                0x080063dc                        . = ALIGN (0x4)
+                0x080063dc                        PROVIDE (__init_array_start = .)
  *(SORT_BY_NAME(.init_array.*))
  *(.init_array*)
- .init_array    0x0800553c        0x4 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtbegin.o
-                0x08005540                        PROVIDE (__init_array_end = .)
-                0x08005540                        . = ALIGN (0x4)
+ .init_array    0x080063dc        0x4 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtbegin.o
+                0x080063e0                        PROVIDE (__init_array_end = .)
+                0x080063e0                        . = ALIGN (0x4)
 
-.fini_array     0x08005540        0x4
-                0x08005540                        . = ALIGN (0x4)
-                0x08005540                        PROVIDE (__fini_array_start = .)
+.fini_array     0x080063e0        0x4
+                0x080063e0                        . = ALIGN (0x4)
+                0x080063e0                        PROVIDE (__fini_array_start = .)
  *(SORT_BY_NAME(.fini_array.*))
  *(.fini_array*)
- .fini_array    0x08005540        0x4 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtbegin.o
-                0x08005544                        PROVIDE (__fini_array_end = .)
-                0x08005544                        . = ALIGN (0x4)
-                0x08005544                        _sidata = LOADADDR (.data)
+ .fini_array    0x080063e0        0x4 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtbegin.o
+                0x080063e4                        PROVIDE (__fini_array_end = .)
+                0x080063e4                        . = ALIGN (0x4)
+                0x080063e4                        _sidata = LOADADDR (.data)
 
-.data           0x20000000       0x70 load address 0x08005544
+.data           0x20000000       0x70 load address 0x080063e4
                 0x20000000                        . = ALIGN (0x4)
                 0x20000000                        _sdata = .
  *(.data)
@@ -3633,11 +3663,11 @@ LOAD d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtn.o
  .data.last_rx_char
                 0x2000005d        0x1 ./Core/Src/main.o
                 0x2000005d                last_rx_char
- .data.prev_state.9
+ .data.prev_state.10
                 0x2000005e        0x1 ./Core/Src/main.o
- .data.prev_mode.4
+ .data.prev_mode.5
                 0x2000005f        0x1 ./Core/Src/main.o
- .data.rear_state.0
+ .data.rear_state.1
                 0x20000060        0x1 ./Core/Src/main.o
  .data.aeb_enabled
                 0x20000061        0x1 ./Core/Src/motor_control.o
@@ -3660,11 +3690,11 @@ LOAD d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtn.o
  *fill*         0x2000006d        0x3 
                 0x20000070                        _edata = .
 
-.igot.plt       0x20000070        0x0 load address 0x080055b4
+.igot.plt       0x20000070        0x0 load address 0x08006454
  .igot.plt      0x20000070        0x0 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtbegin.o
                 0x20000070                        . = ALIGN (0x4)
 
-.bss            0x20000070      0x680 load address 0x080055b4
+.bss            0x20000070      0x778 load address 0x08006454
                 0x20000070                        _sbss = .
                 0x20000070                        __bss_start__ = _sbss
  *(.bss)
@@ -3716,23 +3746,25 @@ LOAD d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtn.o
  .bss.rx_char_count
                 0x200002e8        0x4 ./Core/Src/main.o
                 0x200002e8                rx_char_count
- .bss.b.10      0x200002ec        0x1 ./Core/Src/main.o
- .bss.blink_state.8
+ .bss.b.11      0x200002ec        0x1 ./Core/Src/main.o
+ .bss.blink_state.9
                 0x200002ed        0x1 ./Core/Src/main.o
  *fill*         0x200002ee        0x2 
- .bss.last_blink_time.7
+ .bss.last_blink_time.8
                 0x200002f0        0x4 ./Core/Src/main.o
- .bss.initialized.6
+ .bss.initialized.7
                 0x200002f4        0x1 ./Core/Src/main.o
- .bss.prev_mask.5
+ .bss.prev_mask.6
                 0x200002f5        0x1 ./Core/Src/main.o
  *fill*         0x200002f6        0x2 
- .bss.last_ms.3
+ .bss.last_ms.4
                 0x200002f8        0x4 ./Core/Src/main.o
- .bss.seq.2     0x200002fc        0x4 ./Core/Src/main.o
- .bss.park_warning.1
+ .bss.seq.3     0x200002fc        0x4 ./Core/Src/main.o
+ .bss.park_warning.2
                 0x20000300        0x1 ./Core/Src/main.o
- *fill*         0x20000301        0x3 
+ .bss.diag_slot.0
+                0x20000301        0x1 ./Core/Src/main.o
+ *fill*         0x20000302        0x2 
  .bss.motor_timer
                 0x20000304       0x48 ./Core/Src/motor_control.o
  .bss.motor_initialized
@@ -3744,128 +3776,166 @@ LOAD d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp/crtn.o
                 0x20000354        0x4 ./Core/Src/motor_control.o
  .bss.applied_sequence
                 0x20000358        0x4 ./Core/Src/motor_control.o
- .bss.user_target_speed
-                0x2000035c        0x2 ./Core/Src/motor_control.o
- *fill*         0x2000035e        0x2 
- .bss.user_pair
+ .bss.motor_aeb_test_state
+                0x2000035c        0x1 ./Core/Src/motor_control.o
+                0x2000035c                motor_aeb_test_state
+ .bss.motor_aeb_test_detail
+                0x2000035d        0x1 ./Core/Src/motor_control.o
+                0x2000035d                motor_aeb_test_detail
+ .bss.motor_aeb_test_pwm
+                0x2000035e        0x1 ./Core/Src/motor_control.o
+                0x2000035e                motor_aeb_test_pwm
+ *fill*         0x2000035f        0x1 
+ .bss.test_started_ms
                 0x20000360        0x4 ./Core/Src/motor_control.o
+ .bss.manual_aeb_latched
+                0x20000364        0x1 ./Core/Src/motor_control.o
+ *fill*         0x20000365        0x1 
+ .bss.user_target_speed
+                0x20000366        0x2 ./Core/Src/motor_control.o
+ .bss.user_pair
+                0x20000368        0x4 ./Core/Src/motor_control.o
  .bss.command_ms
-                0x20000364        0x4 ./Core/Src/motor_control.o
+                0x2000036c        0x4 ./Core/Src/motor_control.o
  .bss.motor_auto_mode
-                0x20000368        0x1 ./Core/Src/motor_control.o
-                0x20000368                motor_auto_mode
+                0x20000370        0x1 ./Core/Src/motor_control.o
+                0x20000370                motor_auto_mode
  .bss.motor_override
-                0x20000369        0x1 ./Core/Src/motor_control.o
+                0x20000371        0x1 ./Core/Src/motor_control.o
  .bss.adas_active
-                0x2000036a        0x1 ./Core/Src/motor_control.o
-                0x2000036a                adas_active
- *fill*         0x2000036b        0x1 
+                0x20000372        0x1 ./Core/Src/motor_control.o
+                0x20000372                adas_active
+ *fill*         0x20000373        0x1 
  .bss.motor_left_percent
-                0x2000036c        0x2 ./Core/Src/motor_control.o
-                0x2000036c                motor_left_percent
+                0x20000374        0x2 ./Core/Src/motor_control.o
+                0x20000374                motor_left_percent
  .bss.motor_right_percent
-                0x2000036e        0x2 ./Core/Src/motor_control.o
-                0x2000036e                motor_right_percent
+                0x20000376        0x2 ./Core/Src/motor_control.o
+                0x20000376                motor_right_percent
  .bss.motor_command_count
-                0x20000370        0x4 ./Core/Src/motor_control.o
-                0x20000370                motor_command_count
+                0x20000378        0x4 ./Core/Src/motor_control.o
+                0x20000378                motor_command_count
  .bss.motor_bad_commands
-                0x20000374        0x4 ./Core/Src/motor_control.o
-                0x20000374                motor_bad_commands
+                0x2000037c        0x4 ./Core/Src/motor_control.o
+                0x2000037c                motor_bad_commands
  .bss.motor_timed_out
-                0x20000378        0x1 ./Core/Src/motor_control.o
-                0x20000378                motor_timed_out
+                0x20000380        0x1 ./Core/Src/motor_control.o
+                0x20000380                motor_timed_out
  .bss.pwm_count.0
-                0x20000379        0x1 ./Core/Src/motor_control.o
- *fill*         0x2000037a        0x2 
+                0x20000381        0x1 ./Core/Src/motor_control.o
+ *fill*         0x20000382        0x2 
  .bss.radar_readings
-                0x2000037c       0x60 ./Core/Src/radar.o
-                0x2000037c                radar_readings
+                0x20000384       0x60 ./Core/Src/radar.o
+                0x20000384                radar_readings
+ .bss.radar_ttc_shadow
+                0x200003e4       0x3c ./Core/Src/radar.o
+                0x200003e4                radar_ttc_shadow
+ .bss.ttc_prev_ms
+                0x20000420        0xc ./Core/Src/radar.o
+ .bss.ttc_prev_cm
+                0x2000042c        0xc ./Core/Src/radar.o
+ .bss.ttc_prev_valid
+                0x20000438        0x3 ./Core/Src/radar.o
+ *fill*         0x2000043b        0x1 
  .bss.radar_diag_complete
-                0x200003dc        0xc ./Core/Src/radar.o
-                0x200003dc                radar_diag_complete
+                0x2000043c        0xc ./Core/Src/radar.o
+                0x2000043c                radar_diag_complete
  .bss.radar_diag_no_fall
-                0x200003e8        0xc ./Core/Src/radar.o
-                0x200003e8                radar_diag_no_fall
+                0x20000448        0xc ./Core/Src/radar.o
+                0x20000448                radar_diag_no_fall
  .bss.radar_diag_high_us
-                0x200003f4        0xc ./Core/Src/radar.o
-                0x200003f4                radar_diag_high_us
+                0x20000454        0xc ./Core/Src/radar.o
+                0x20000454                radar_diag_high_us
  .bss.radar_diag_max_echo_us
-                0x20000400        0xc ./Core/Src/radar.o
-                0x20000400                radar_diag_max_echo_us
- .bss.filters   0x2000040c       0x30 ./Core/Src/radar.o
- .bss.phase     0x2000043c        0x1 ./Core/Src/radar.o
- .bss.active    0x2000043d        0x1 ./Core/Src/radar.o
- *fill*         0x2000043e        0x2 
- .bss.rise_cycles
-                0x20000440        0x4 ./Core/Src/radar.o
- .bss.width_cycles
-                0x20000444        0x4 ./Core/Src/radar.o
- .bss.start_cycles
-                0x20000448        0x4 ./Core/Src/radar.o
- .bss.last_trigger_ms
-                0x2000044c        0x4 ./Core/Src/radar.o
- .bss.cycles_per_us
-                0x20000450        0x4 ./Core/Src/radar.o
- .bss.next_sensor
-                0x20000454        0x1 ./Core/Src/radar.o
- .bss.radar_enabled
-                0x20000455        0x1 ./Core/Src/radar.o
- *fill*         0x20000456        0x2 
- .bss.failures  0x20000458        0x3 ./Core/Src/radar.o
- *fill*         0x2000045b        0x1 
- .bss.outside_count
-                0x2000045c        0x3 ./Core/Src/radar.o
- *fill*         0x2000045f        0x1 
- .bss.sample_ms
                 0x20000460        0xc ./Core/Src/radar.o
+                0x20000460                radar_diag_max_echo_us
+ .bss.filters   0x2000046c       0x30 ./Core/Src/radar.o
+ .bss.diag_no_rise
+                0x2000049c        0xc ./Core/Src/radar.o
+ .bss.radar_fault_diag
+                0x200004a8       0x84 ./Core/Src/radar.o
+                0x200004a8                radar_fault_diag
+ .bss.radar_fault_seq
+                0x2000052c        0x4 ./Core/Src/radar.o
+                0x2000052c                radar_fault_seq
+ .bss.radar_fault_mask
+                0x20000530        0x1 ./Core/Src/radar.o
+                0x20000530                radar_fault_mask
+ .bss.phase     0x20000531        0x1 ./Core/Src/radar.o
+ .bss.active    0x20000532        0x1 ./Core/Src/radar.o
+ *fill*         0x20000533        0x1 
+ .bss.rise_cycles
+                0x20000534        0x4 ./Core/Src/radar.o
+ .bss.width_cycles
+                0x20000538        0x4 ./Core/Src/radar.o
+ .bss.start_cycles
+                0x2000053c        0x4 ./Core/Src/radar.o
+ .bss.last_trigger_ms
+                0x20000540        0x4 ./Core/Src/radar.o
+ .bss.cycles_per_us
+                0x20000544        0x4 ./Core/Src/radar.o
+ .bss.next_sensor
+                0x20000548        0x1 ./Core/Src/radar.o
+ .bss.radar_enabled
+                0x20000549        0x1 ./Core/Src/radar.o
+ *fill*         0x2000054a        0x2 
+ .bss.failures  0x2000054c        0x3 ./Core/Src/radar.o
+ *fill*         0x2000054f        0x1 
+ .bss.outside_count
+                0x20000550        0x3 ./Core/Src/radar.o
+ *fill*         0x20000553        0x1 
+ .bss.sample_ms
+                0x20000554        0xc ./Core/Src/radar.o
+ .bss.range_state
+                0x20000560        0x3 ./Core/Src/radar.o
+ *fill*         0x20000563        0x1 
  .bss.uart2_rx_bytes
-                0x2000046c        0x4 ./Core/Src/stm32f1xx_it.o
-                0x2000046c                uart2_rx_bytes
+                0x20000564        0x4 ./Core/Src/stm32f1xx_it.o
+                0x20000564                uart2_rx_bytes
  .bss.uart2_rx_errors
-                0x20000470        0x4 ./Core/Src/stm32f1xx_it.o
-                0x20000470                uart2_rx_errors
+                0x20000568        0x4 ./Core/Src/stm32f1xx_it.o
+                0x20000568                uart2_rx_errors
  .bss.uart2_rx_lines
-                0x20000474        0x4 ./Core/Src/stm32f1xx_it.o
-                0x20000474                uart2_rx_lines
+                0x2000056c        0x4 ./Core/Src/stm32f1xx_it.o
+                0x2000056c                uart2_rx_lines
  .bss.uart2_last_line
-                0x20000478       0x30 ./Core/Src/stm32f1xx_it.o
-                0x20000478                uart2_last_line
+                0x20000570       0x30 ./Core/Src/stm32f1xx_it.o
+                0x20000570                uart2_last_line
  .bss.u2_rx_buf
-                0x200004a8       0x30 ./Core/Src/stm32f1xx_it.o
+                0x200005a0       0x30 ./Core/Src/stm32f1xx_it.o
  .bss.u2_rx_idx
-                0x200004d8        0x1 ./Core/Src/stm32f1xx_it.o
+                0x200005d0        0x1 ./Core/Src/stm32f1xx_it.o
  .bss.u2_discard
-                0x200004d9        0x1 ./Core/Src/stm32f1xx_it.o
+                0x200005d1        0x1 ./Core/Src/stm32f1xx_it.o
  .bss.confirmed_feature_mask
-                0x200004da        0x1 ./Core/Src/stm32f1xx_it.o
- *fill*         0x200004db        0x1 
+                0x200005d2        0x1 ./Core/Src/stm32f1xx_it.o
+ *fill*         0x200005d3        0x1 
  .bss.__sbrk_heap_end
-                0x200004dc        0x4 ./Core/Src/sysmem.o
- .bss.tx2       0x200004e0      0x204 ./Core/Src/uart_link.o
+                0x200005d4        0x4 ./Core/Src/sysmem.o
+ .bss.tx2       0x200005d8      0x204 ./Core/Src/uart_link.o
  .bss.uart2_tx_bytes
-                0x200006e4        0x4 ./Core/Src/uart_link.o
-                0x200006e4                uart2_tx_bytes
+                0x200007dc        0x4 ./Core/Src/uart_link.o
+                0x200007dc                uart2_tx_bytes
  .bss.uart2_tx_dropped
-                0x200006e8        0x4 ./Core/Src/uart_link.o
-                0x200006e8                uart2_tx_dropped
- .bss.uwTick    0x200006ec        0x4 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
-                0x200006ec                uwTick
+                0x200007e0        0x4 ./Core/Src/uart_link.o
+                0x200007e0                uart2_tx_dropped
+ .bss.uwTick    0x200007e4        0x4 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
+                0x200007e4                uwTick
  *(COMMON)
-                0x200006f0                        . = ALIGN (0x4)
-                0x200006f0                        _ebss = .
-                0x200006f0                        __bss_end__ = _ebss
+                0x200007e8                        . = ALIGN (0x4)
+                0x200007e8                        _ebss = .
+                0x200007e8                        __bss_end__ = _ebss
 
 ._user_heap_stack
-                0x200006f0      0x600 load address 0x080055b4
-                0x200006f0                        . = ALIGN (0x8)
+                0x200007e8      0x600 load address 0x08006454
+                0x200007e8                        . = ALIGN (0x8)
                 [!provide]                        PROVIDE (end = .)
-                0x200006f0                        PROVIDE (_end = .)
-                0x200008f0                        . = (. + _Min_Heap_Size)
- *fill*         0x200006f0      0x200 
-                0x20000cf0                        . = (. + _Min_Stack_Size)
- *fill*         0x200008f0      0x400 
-                0x20000cf0                        . = ALIGN (0x8)
+                0x200007e8                        PROVIDE (_end = .)
+                0x200009e8                        . = (. + _Min_Heap_Size)
+ *fill*         0x200007e8      0x200 
+                0x20000de8                        . = (. + _Min_Stack_Size)
+ *fill*         0x200009e8      0x400 
+                0x20000de8                        . = ALIGN (0x8)
 
 /DISCARD/
  libc.a(*)
@@ -3963,332 +4033,333 @@ LOAD d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-e
 LOAD d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libm.a
 LOAD d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp\libgcc.a
 
-.debug_info     0x00000000    0x166ff
- .debug_info    0x00000000     0x1739 ./Core/Src/main.o
- .debug_info    0x00001739     0x12e1 ./Core/Src/motor_control.o
- .debug_info    0x00002a1a      0xdcd ./Core/Src/radar.o
- .debug_info    0x000037e7      0xd0b ./Core/Src/stm32f1xx_hal_msp.o
- .debug_info    0x000044f2      0x4f2 ./Core/Src/stm32f1xx_it.o
- .debug_info    0x000049e4      0x168 ./Core/Src/sysmem.o
- .debug_info    0x00004b4c      0x222 ./Core/Src/system_stm32f1xx.o
- .debug_info    0x00004d6e      0x3f1 ./Core/Src/uart_link.o
- .debug_info    0x0000515f       0x30 ./Core/Startup/startup_stm32f103c8tx.o
- .debug_info    0x0000518f      0x704 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
- .debug_info    0x00005893      0xa87 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
- .debug_info    0x0000631a      0x5ab ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
- .debug_info    0x000068c5      0x7d5 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
- .debug_info    0x0000709a     0x2959 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
- .debug_info    0x000099f3     0x149b ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
- .debug_info    0x0000ae8e     0x2eed ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
- .debug_info    0x0000dd7b     0x10be d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
- .debug_info    0x0000ee39      0x909 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-snprintf.o)
- .debug_info    0x0000f742      0x135 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memset.o)
- .debug_info    0x0000f877      0x108 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strncmp.o)
- .debug_info    0x0000f97f      0x8a3 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reent.o)
- .debug_info    0x00010222      0x715 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-impure.o)
- .debug_info    0x00010937      0x6fb d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-errno.o)
- .debug_info    0x00011032      0x10b d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-init.o)
- .debug_info    0x0001113d      0x20a d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
- .debug_info    0x00011347       0x33 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strcmp.o)
- .debug_info    0x0001137a       0x33 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memcpy.o)
- .debug_info    0x000113ad       0xbd d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen-stub.o)
- .debug_info    0x0001146a      0x877 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-freer.o)
- .debug_info    0x00011ce1      0x9c1 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
- .debug_info    0x000126a2      0x76b d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mlock.o)
- .debug_info    0x00012e0d     0x109e d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
- .debug_info    0x00013eab      0xde1 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
- .debug_info    0x00014c8c      0x148 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memmove.o)
- .debug_info    0x00014dd4      0x77c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-sbrkr.o)
- .debug_info    0x00015550      0x14a d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memchr-stub.o)
- .debug_info    0x0001569a      0x8d1 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reallocr.o)
- .debug_info    0x00015f6b      0x794 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-msizer.o)
+.debug_info     0x00000000    0x172b6
+ .debug_info    0x00000000     0x1a20 ./Core/Src/main.o
+ .debug_info    0x00001a20     0x16a2 ./Core/Src/motor_control.o
+ .debug_info    0x000030c2     0x12dc ./Core/Src/radar.o
+ .debug_info    0x0000439e      0xd0b ./Core/Src/stm32f1xx_hal_msp.o
+ .debug_info    0x000050a9      0x4f2 ./Core/Src/stm32f1xx_it.o
+ .debug_info    0x0000559b      0x168 ./Core/Src/sysmem.o
+ .debug_info    0x00005703      0x222 ./Core/Src/system_stm32f1xx.o
+ .debug_info    0x00005925      0x3f1 ./Core/Src/uart_link.o
+ .debug_info    0x00005d16       0x30 ./Core/Startup/startup_stm32f103c8tx.o
+ .debug_info    0x00005d46      0x704 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
+ .debug_info    0x0000644a      0xa87 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+ .debug_info    0x00006ed1      0x5ab ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
+ .debug_info    0x0000747c      0x7d5 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
+ .debug_info    0x00007c51     0x2959 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
+ .debug_info    0x0000a5aa     0x149b ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
+ .debug_info    0x0000ba45     0x2eed ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
+ .debug_info    0x0000e932     0x10be d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
+ .debug_info    0x0000f9f0      0x909 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-snprintf.o)
+ .debug_info    0x000102f9      0x135 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memset.o)
+ .debug_info    0x0001042e      0x108 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strncmp.o)
+ .debug_info    0x00010536      0x8a3 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reent.o)
+ .debug_info    0x00010dd9      0x715 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-impure.o)
+ .debug_info    0x000114ee      0x6fb d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-errno.o)
+ .debug_info    0x00011be9      0x10b d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-init.o)
+ .debug_info    0x00011cf4      0x20a d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
+ .debug_info    0x00011efe       0x33 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strcmp.o)
+ .debug_info    0x00011f31       0x33 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memcpy.o)
+ .debug_info    0x00011f64       0xbd d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen-stub.o)
+ .debug_info    0x00012021      0x877 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-freer.o)
+ .debug_info    0x00012898      0x9c1 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
+ .debug_info    0x00013259      0x76b d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mlock.o)
+ .debug_info    0x000139c4     0x109e d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
+ .debug_info    0x00014a62      0xde1 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
+ .debug_info    0x00015843      0x148 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memmove.o)
+ .debug_info    0x0001598b      0x77c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-sbrkr.o)
+ .debug_info    0x00016107      0x14a d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memchr-stub.o)
+ .debug_info    0x00016251      0x8d1 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reallocr.o)
+ .debug_info    0x00016b22      0x794 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-msizer.o)
 
-.debug_abbrev   0x00000000     0x46e7
+.debug_abbrev   0x00000000     0x47ec
  .debug_abbrev  0x00000000      0x38a ./Core/Src/main.o
- .debug_abbrev  0x0000038a      0x41e ./Core/Src/motor_control.o
- .debug_abbrev  0x000007a8      0x326 ./Core/Src/radar.o
- .debug_abbrev  0x00000ace      0x1f6 ./Core/Src/stm32f1xx_hal_msp.o
- .debug_abbrev  0x00000cc4      0x239 ./Core/Src/stm32f1xx_it.o
- .debug_abbrev  0x00000efd       0xbc ./Core/Src/sysmem.o
- .debug_abbrev  0x00000fb9      0x13f ./Core/Src/system_stm32f1xx.o
- .debug_abbrev  0x000010f8      0x241 ./Core/Src/uart_link.o
- .debug_abbrev  0x00001339       0x24 ./Core/Startup/startup_stm32f103c8tx.o
- .debug_abbrev  0x0000135d      0x201 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
- .debug_abbrev  0x0000155e      0x2f8 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
- .debug_abbrev  0x00001856      0x1ca ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
- .debug_abbrev  0x00001a20      0x2b3 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
- .debug_abbrev  0x00001cd3      0x277 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
- .debug_abbrev  0x00001f4a      0x282 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
- .debug_abbrev  0x000021cc      0x2f8 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
- .debug_abbrev  0x000024c4      0x446 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
- .debug_abbrev  0x0000290a      0x23c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-snprintf.o)
- .debug_abbrev  0x00002b46       0xb7 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memset.o)
- .debug_abbrev  0x00002bfd       0x92 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strncmp.o)
- .debug_abbrev  0x00002c8f      0x1ee d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reent.o)
- .debug_abbrev  0x00002e7d      0x149 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-impure.o)
- .debug_abbrev  0x00002fc6      0x15e d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-errno.o)
- .debug_abbrev  0x00003124       0xc9 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-init.o)
- .debug_abbrev  0x000031ed      0x115 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
- .debug_abbrev  0x00003302       0x28 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strcmp.o)
- .debug_abbrev  0x0000332a       0x28 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memcpy.o)
- .debug_abbrev  0x00003352       0x78 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen-stub.o)
- .debug_abbrev  0x000033ca      0x249 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-freer.o)
- .debug_abbrev  0x00003613      0x24a d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
- .debug_abbrev  0x0000385d      0x1bf d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mlock.o)
- .debug_abbrev  0x00003a1c      0x338 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
- .debug_abbrev  0x00003d54      0x28d d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
- .debug_abbrev  0x00003fe1       0xc3 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memmove.o)
- .debug_abbrev  0x000040a4      0x1da d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-sbrkr.o)
- .debug_abbrev  0x0000427e       0xc7 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memchr-stub.o)
- .debug_abbrev  0x00004345      0x20c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reallocr.o)
- .debug_abbrev  0x00004551      0x196 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-msizer.o)
+ .debug_abbrev  0x0000038a      0x448 ./Core/Src/motor_control.o
+ .debug_abbrev  0x000007d2      0x401 ./Core/Src/radar.o
+ .debug_abbrev  0x00000bd3      0x1f6 ./Core/Src/stm32f1xx_hal_msp.o
+ .debug_abbrev  0x00000dc9      0x239 ./Core/Src/stm32f1xx_it.o
+ .debug_abbrev  0x00001002       0xbc ./Core/Src/sysmem.o
+ .debug_abbrev  0x000010be      0x13f ./Core/Src/system_stm32f1xx.o
+ .debug_abbrev  0x000011fd      0x241 ./Core/Src/uart_link.o
+ .debug_abbrev  0x0000143e       0x24 ./Core/Startup/startup_stm32f103c8tx.o
+ .debug_abbrev  0x00001462      0x201 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
+ .debug_abbrev  0x00001663      0x2f8 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+ .debug_abbrev  0x0000195b      0x1ca ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
+ .debug_abbrev  0x00001b25      0x2b3 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
+ .debug_abbrev  0x00001dd8      0x277 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
+ .debug_abbrev  0x0000204f      0x282 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
+ .debug_abbrev  0x000022d1      0x2f8 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
+ .debug_abbrev  0x000025c9      0x446 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
+ .debug_abbrev  0x00002a0f      0x23c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-snprintf.o)
+ .debug_abbrev  0x00002c4b       0xb7 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memset.o)
+ .debug_abbrev  0x00002d02       0x92 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strncmp.o)
+ .debug_abbrev  0x00002d94      0x1ee d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reent.o)
+ .debug_abbrev  0x00002f82      0x149 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-impure.o)
+ .debug_abbrev  0x000030cb      0x15e d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-errno.o)
+ .debug_abbrev  0x00003229       0xc9 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-init.o)
+ .debug_abbrev  0x000032f2      0x115 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
+ .debug_abbrev  0x00003407       0x28 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strcmp.o)
+ .debug_abbrev  0x0000342f       0x28 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memcpy.o)
+ .debug_abbrev  0x00003457       0x78 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen-stub.o)
+ .debug_abbrev  0x000034cf      0x249 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-freer.o)
+ .debug_abbrev  0x00003718      0x24a d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
+ .debug_abbrev  0x00003962      0x1bf d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mlock.o)
+ .debug_abbrev  0x00003b21      0x338 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
+ .debug_abbrev  0x00003e59      0x28d d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
+ .debug_abbrev  0x000040e6       0xc3 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memmove.o)
+ .debug_abbrev  0x000041a9      0x1da d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-sbrkr.o)
+ .debug_abbrev  0x00004383       0xc7 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memchr-stub.o)
+ .debug_abbrev  0x0000444a      0x20c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reallocr.o)
+ .debug_abbrev  0x00004656      0x196 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-msizer.o)
 
-.debug_aranges  0x00000000      0xfc0
+.debug_aranges  0x00000000     0x1000
  .debug_aranges
                 0x00000000       0x88 ./Core/Src/main.o
  .debug_aranges
                 0x00000088       0x90 ./Core/Src/motor_control.o
  .debug_aranges
-                0x00000118       0x78 ./Core/Src/radar.o
+                0x00000118       0xb8 ./Core/Src/radar.o
  .debug_aranges
-                0x00000190       0x40 ./Core/Src/stm32f1xx_hal_msp.o
+                0x000001d0       0x40 ./Core/Src/stm32f1xx_hal_msp.o
  .debug_aranges
-                0x000001d0       0x88 ./Core/Src/stm32f1xx_it.o
+                0x00000210       0x88 ./Core/Src/stm32f1xx_it.o
  .debug_aranges
-                0x00000258       0x20 ./Core/Src/sysmem.o
+                0x00000298       0x20 ./Core/Src/sysmem.o
  .debug_aranges
-                0x00000278       0x28 ./Core/Src/system_stm32f1xx.o
+                0x000002b8       0x28 ./Core/Src/system_stm32f1xx.o
  .debug_aranges
-                0x000002a0       0x38 ./Core/Src/uart_link.o
+                0x000002e0       0x38 ./Core/Src/uart_link.o
  .debug_aranges
-                0x000002d8       0x28 ./Core/Startup/startup_stm32f103c8tx.o
+                0x00000318       0x28 ./Core/Startup/startup_stm32f103c8tx.o
  .debug_aranges
-                0x00000300       0xe0 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
+                0x00000340       0xe0 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
  .debug_aranges
-                0x000003e0      0x100 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+                0x00000420      0x100 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
  .debug_aranges
-                0x000004e0       0x58 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
+                0x00000520       0x58 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
  .debug_aranges
-                0x00000538       0x90 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
+                0x00000578       0x90 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
  .debug_aranges
-                0x000005c8      0x3d0 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
+                0x00000608      0x3d0 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
  .debug_aranges
-                0x00000998      0x168 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
+                0x000009d8      0x168 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
  .debug_aranges
-                0x00000b00      0x208 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
+                0x00000b40      0x208 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
  .debug_aranges
-                0x00000d08       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
+                0x00000d48       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
  .debug_aranges
-                0x00000d28       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-snprintf.o)
+                0x00000d68       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-snprintf.o)
  .debug_aranges
-                0x00000d48       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memset.o)
+                0x00000d88       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memset.o)
  .debug_aranges
-                0x00000d68       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strncmp.o)
+                0x00000da8       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strncmp.o)
  .debug_aranges
-                0x00000d88       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reent.o)
+                0x00000dc8       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reent.o)
  .debug_aranges
-                0x00000da8       0x18 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-impure.o)
+                0x00000de8       0x18 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-impure.o)
  .debug_aranges
-                0x00000dc0       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-errno.o)
+                0x00000e00       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-errno.o)
  .debug_aranges
-                0x00000de0       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-init.o)
+                0x00000e20       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-init.o)
  .debug_aranges
-                0x00000e00       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
+                0x00000e40       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
  .debug_aranges
-                0x00000e20       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strcmp.o)
+                0x00000e60       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strcmp.o)
  .debug_aranges
-                0x00000e40       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memcpy.o)
+                0x00000e80       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memcpy.o)
  .debug_aranges
-                0x00000e60       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen-stub.o)
+                0x00000ea0       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen-stub.o)
  .debug_aranges
-                0x00000e80       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-freer.o)
+                0x00000ec0       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-freer.o)
  .debug_aranges
-                0x00000ea0       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
+                0x00000ee0       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
  .debug_aranges
-                0x00000ec0       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mlock.o)
+                0x00000f00       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mlock.o)
  .debug_aranges
-                0x00000ee0       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
+                0x00000f20       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
  .debug_aranges
-                0x00000f00       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
+                0x00000f40       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
  .debug_aranges
-                0x00000f20       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memmove.o)
+                0x00000f60       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memmove.o)
  .debug_aranges
-                0x00000f40       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-sbrkr.o)
+                0x00000f80       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-sbrkr.o)
  .debug_aranges
-                0x00000f60       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memchr-stub.o)
+                0x00000fa0       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memchr-stub.o)
  .debug_aranges
-                0x00000f80       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reallocr.o)
+                0x00000fc0       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reallocr.o)
  .debug_aranges
-                0x00000fa0       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-msizer.o)
+                0x00000fe0       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-msizer.o)
 
 .debug_rnglists
-                0x00000000      0xbbe
+                0x00000000      0xc05
  .debug_rnglists
                 0x00000000       0x6a ./Core/Src/main.o
  .debug_rnglists
-                0x0000006a       0x6e ./Core/Src/motor_control.o
+                0x0000006a       0x7e ./Core/Src/motor_control.o
  .debug_rnglists
-                0x000000d8       0x5b ./Core/Src/radar.o
+                0x000000e8       0x92 ./Core/Src/radar.o
  .debug_rnglists
-                0x00000133       0x2c ./Core/Src/stm32f1xx_hal_msp.o
+                0x0000017a       0x2c ./Core/Src/stm32f1xx_hal_msp.o
  .debug_rnglists
-                0x0000015f       0x63 ./Core/Src/stm32f1xx_it.o
+                0x000001a6       0x63 ./Core/Src/stm32f1xx_it.o
  .debug_rnglists
-                0x000001c2       0x13 ./Core/Src/sysmem.o
+                0x00000209       0x13 ./Core/Src/sysmem.o
  .debug_rnglists
-                0x000001d5       0x1a ./Core/Src/system_stm32f1xx.o
+                0x0000021c       0x1a ./Core/Src/system_stm32f1xx.o
  .debug_rnglists
-                0x000001ef       0x27 ./Core/Src/uart_link.o
+                0x00000236       0x27 ./Core/Src/uart_link.o
  .debug_rnglists
-                0x00000216       0x19 ./Core/Startup/startup_stm32f103c8tx.o
+                0x0000025d       0x19 ./Core/Startup/startup_stm32f103c8tx.o
  .debug_rnglists
-                0x0000022f       0xa3 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
+                0x00000276       0xa3 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
  .debug_rnglists
-                0x000002d2       0xbb ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+                0x00000319       0xbb ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
  .debug_rnglists
-                0x0000038d       0x3f ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
+                0x000003d4       0x3f ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
  .debug_rnglists
-                0x000003cc       0x6c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
+                0x00000413       0x6c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
  .debug_rnglists
-                0x00000438      0x31a ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
+                0x0000047f      0x31a ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
  .debug_rnglists
-                0x00000752      0x125 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
+                0x00000799      0x125 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
  .debug_rnglists
-                0x00000877      0x1bc ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
+                0x000008be      0x1bc ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
  .debug_rnglists
-                0x00000a33       0xa4 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
+                0x00000a7a       0xa4 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
  .debug_rnglists
-                0x00000ad7       0x13 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen-stub.o)
+                0x00000b1e       0x13 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen-stub.o)
  .debug_rnglists
-                0x00000aea       0x13 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-freer.o)
+                0x00000b31       0x13 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-freer.o)
  .debug_rnglists
-                0x00000afd       0x19 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
+                0x00000b44       0x19 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
  .debug_rnglists
-                0x00000b16       0x42 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
+                0x00000b5d       0x42 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
  .debug_rnglists
-                0x00000b58       0x66 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
+                0x00000b9f       0x66 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
 
-.debug_macro    0x00000000     0x28e4
- .debug_macro   0x00000000      0x315 ./Core/Src/main.o
- .debug_macro   0x00000315       0x1c ./Core/Src/main.o
- .debug_macro   0x00000331       0x22 ./Core/Src/main.o
- .debug_macro   0x00000353       0x74 ./Core/Src/main.o
- .debug_macro   0x000003c7       0x24 ./Core/Src/main.o
- .debug_macro   0x000003eb       0x3c ./Core/Src/main.o
- .debug_macro   0x00000427       0x34 ./Core/Src/main.o
- .debug_macro   0x0000045b       0x16 ./Core/Src/main.o
- .debug_macro   0x00000471       0x35 ./Core/Src/main.o
- .debug_macro   0x000004a6      0x370 ./Core/Src/main.o
- .debug_macro   0x00000816       0x10 ./Core/Src/main.o
- .debug_macro   0x00000826       0x16 ./Core/Src/main.o
- .debug_macro   0x0000083c       0x43 ./Core/Src/main.o
- .debug_macro   0x0000087f       0x34 ./Core/Src/main.o
- .debug_macro   0x000008b3       0x10 ./Core/Src/main.o
- .debug_macro   0x000008c3       0x58 ./Core/Src/main.o
- .debug_macro   0x0000091b      0x1de ./Core/Src/main.o
- .debug_macro   0x00000af9       0x16 ./Core/Src/main.o
- .debug_macro   0x00000b0f       0x16 ./Core/Src/main.o
- .debug_macro   0x00000b25      0x170 ./Core/Src/main.o
- .debug_macro   0x00000c95       0x16 ./Core/Src/main.o
- .debug_macro   0x00000cab      0x270 ./Core/Src/motor_control.o
- .debug_macro   0x00000f1b       0x10 ./Core/Src/motor_control.o
- .debug_macro   0x00000f2b      0x1bc ./Core/Src/radar.o
- .debug_macro   0x000010e7       0x1c ./Core/Src/radar.o
- .debug_macro   0x00001103      0x1b2 ./Core/Src/stm32f1xx_hal_msp.o
- .debug_macro   0x000012b5      0x2a4 ./Core/Src/stm32f1xx_it.o
- .debug_macro   0x00001559       0x22 ./Core/Src/stm32f1xx_it.o
- .debug_macro   0x0000157b       0xff ./Core/Src/sysmem.o
- .debug_macro   0x0000167a      0x23c ./Core/Src/sysmem.o
- .debug_macro   0x000018b6      0x1a3 ./Core/Src/system_stm32f1xx.o
- .debug_macro   0x00001a59      0x273 ./Core/Src/uart_link.o
- .debug_macro   0x00001ccc      0x1c7 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
- .debug_macro   0x00001e93      0x1a3 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
- .debug_macro   0x00002036      0x20e ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
- .debug_macro   0x00002244      0x1b5 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
- .debug_macro   0x000023f9      0x1a4 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
- .debug_macro   0x0000259d      0x1a3 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
- .debug_macro   0x00002740      0x1a4 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
+.debug_macro    0x00000000     0x294c
+ .debug_macro   0x00000000      0x314 ./Core/Src/main.o
+ .debug_macro   0x00000314       0x1c ./Core/Src/main.o
+ .debug_macro   0x00000330       0x10 ./Core/Src/main.o
+ .debug_macro   0x00000340       0x40 ./Core/Src/main.o
+ .debug_macro   0x00000380       0x74 ./Core/Src/main.o
+ .debug_macro   0x000003f4       0x24 ./Core/Src/main.o
+ .debug_macro   0x00000418       0x3c ./Core/Src/main.o
+ .debug_macro   0x00000454       0x34 ./Core/Src/main.o
+ .debug_macro   0x00000488       0x16 ./Core/Src/main.o
+ .debug_macro   0x0000049e       0x35 ./Core/Src/main.o
+ .debug_macro   0x000004d3      0x370 ./Core/Src/main.o
+ .debug_macro   0x00000843       0x10 ./Core/Src/main.o
+ .debug_macro   0x00000853       0x16 ./Core/Src/main.o
+ .debug_macro   0x00000869       0x43 ./Core/Src/main.o
+ .debug_macro   0x000008ac       0x34 ./Core/Src/main.o
+ .debug_macro   0x000008e0       0x10 ./Core/Src/main.o
+ .debug_macro   0x000008f0       0x58 ./Core/Src/main.o
+ .debug_macro   0x00000948      0x1de ./Core/Src/main.o
+ .debug_macro   0x00000b26       0x16 ./Core/Src/main.o
+ .debug_macro   0x00000b3c       0x16 ./Core/Src/main.o
+ .debug_macro   0x00000b52      0x170 ./Core/Src/main.o
+ .debug_macro   0x00000cc2       0x16 ./Core/Src/main.o
+ .debug_macro   0x00000cd8      0x288 ./Core/Src/motor_control.o
+ .debug_macro   0x00000f60       0x10 ./Core/Src/motor_control.o
+ .debug_macro   0x00000f70      0x1c2 ./Core/Src/radar.o
+ .debug_macro   0x00001132       0x3a ./Core/Src/radar.o
+ .debug_macro   0x0000116c      0x1b2 ./Core/Src/stm32f1xx_hal_msp.o
+ .debug_macro   0x0000131e      0x2a3 ./Core/Src/stm32f1xx_it.o
+ .debug_macro   0x000015c1       0x22 ./Core/Src/stm32f1xx_it.o
+ .debug_macro   0x000015e3       0xff ./Core/Src/sysmem.o
+ .debug_macro   0x000016e2      0x23c ./Core/Src/sysmem.o
+ .debug_macro   0x0000191e      0x1a3 ./Core/Src/system_stm32f1xx.o
+ .debug_macro   0x00001ac1      0x273 ./Core/Src/uart_link.o
+ .debug_macro   0x00001d34      0x1c7 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
+ .debug_macro   0x00001efb      0x1a3 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+ .debug_macro   0x0000209e      0x20e ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
+ .debug_macro   0x000022ac      0x1b5 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
+ .debug_macro   0x00002461      0x1a4 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
+ .debug_macro   0x00002605      0x1a3 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
+ .debug_macro   0x000027a8      0x1a4 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
 
-.debug_line     0x00000000    0x109ee
- .debug_line    0x00000000      0xbe1 ./Core/Src/main.o
- .debug_line    0x00000be1      0xd8f ./Core/Src/motor_control.o
- .debug_line    0x00001970      0xb6e ./Core/Src/radar.o
- .debug_line    0x000024de      0x4e2 ./Core/Src/stm32f1xx_hal_msp.o
- .debug_line    0x000029c0      0x862 ./Core/Src/stm32f1xx_it.o
- .debug_line    0x00003222      0x21d ./Core/Src/sysmem.o
- .debug_line    0x0000343f      0x4dc ./Core/Src/system_stm32f1xx.o
- .debug_line    0x0000391b      0x6ab ./Core/Src/uart_link.o
- .debug_line    0x00003fc6       0x78 ./Core/Startup/startup_stm32f103c8tx.o
- .debug_line    0x0000403e      0x709 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
- .debug_line    0x00004747      0x8f5 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
- .debug_line    0x0000503c      0x7a2 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
- .debug_line    0x000057de      0xb12 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
- .debug_line    0x000062f0     0x322e ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
- .debug_line    0x0000951e     0x1658 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
- .debug_line    0x0000ab76     0x25e8 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
- .debug_line    0x0000d15e      0x639 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
- .debug_line    0x0000d797      0x3ab d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-snprintf.o)
- .debug_line    0x0000db42      0x1cc d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memset.o)
- .debug_line    0x0000dd0e      0x1e6 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strncmp.o)
- .debug_line    0x0000def4      0x284 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reent.o)
- .debug_line    0x0000e178       0xfa d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-impure.o)
- .debug_line    0x0000e272      0x11f d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-errno.o)
- .debug_line    0x0000e391      0x143 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-init.o)
- .debug_line    0x0000e4d4       0xd7 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
- .debug_line    0x0000e5ab       0xdd d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strcmp.o)
- .debug_line    0x0000e688       0xbd d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memcpy.o)
- .debug_line    0x0000e745      0x107 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen-stub.o)
- .debug_line    0x0000e84c      0x2d9 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-freer.o)
- .debug_line    0x0000eb25      0x43b d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
- .debug_line    0x0000ef60      0x161 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mlock.o)
- .debug_line    0x0000f0c1      0x87a d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
- .debug_line    0x0000f93b      0x77c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
- .debug_line    0x000100b7      0x220 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memmove.o)
- .debug_line    0x000102d7      0x19b d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-sbrkr.o)
- .debug_line    0x00010472      0x204 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memchr-stub.o)
- .debug_line    0x00010676      0x1f9 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reallocr.o)
- .debug_line    0x0001086f      0x17f d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-msizer.o)
+.debug_line     0x00000000    0x11332
+ .debug_line    0x00000000      0xd4d ./Core/Src/main.o
+ .debug_line    0x00000d4d     0x119b ./Core/Src/motor_control.o
+ .debug_line    0x00001ee8      0xf3a ./Core/Src/radar.o
+ .debug_line    0x00002e22      0x4e2 ./Core/Src/stm32f1xx_hal_msp.o
+ .debug_line    0x00003304      0x862 ./Core/Src/stm32f1xx_it.o
+ .debug_line    0x00003b66      0x21d ./Core/Src/sysmem.o
+ .debug_line    0x00003d83      0x4dc ./Core/Src/system_stm32f1xx.o
+ .debug_line    0x0000425f      0x6ab ./Core/Src/uart_link.o
+ .debug_line    0x0000490a       0x78 ./Core/Startup/startup_stm32f103c8tx.o
+ .debug_line    0x00004982      0x709 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
+ .debug_line    0x0000508b      0x8f5 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+ .debug_line    0x00005980      0x7a2 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
+ .debug_line    0x00006122      0xb12 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
+ .debug_line    0x00006c34     0x322e ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
+ .debug_line    0x00009e62     0x1658 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
+ .debug_line    0x0000b4ba     0x25e8 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
+ .debug_line    0x0000daa2      0x639 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
+ .debug_line    0x0000e0db      0x3ab d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-snprintf.o)
+ .debug_line    0x0000e486      0x1cc d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memset.o)
+ .debug_line    0x0000e652      0x1e6 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strncmp.o)
+ .debug_line    0x0000e838      0x284 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reent.o)
+ .debug_line    0x0000eabc       0xfa d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-impure.o)
+ .debug_line    0x0000ebb6      0x11f d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-errno.o)
+ .debug_line    0x0000ecd5      0x143 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-init.o)
+ .debug_line    0x0000ee18       0xd7 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
+ .debug_line    0x0000eeef       0xdd d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strcmp.o)
+ .debug_line    0x0000efcc       0xbd d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memcpy.o)
+ .debug_line    0x0000f089      0x107 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen-stub.o)
+ .debug_line    0x0000f190      0x2d9 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-freer.o)
+ .debug_line    0x0000f469      0x43b d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
+ .debug_line    0x0000f8a4      0x161 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mlock.o)
+ .debug_line    0x0000fa05      0x87a d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
+ .debug_line    0x0001027f      0x77c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
+ .debug_line    0x000109fb      0x220 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memmove.o)
+ .debug_line    0x00010c1b      0x19b d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-sbrkr.o)
+ .debug_line    0x00010db6      0x204 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memchr-stub.o)
+ .debug_line    0x00010fba      0x1f9 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reallocr.o)
+ .debug_line    0x000111b3      0x17f d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-msizer.o)
 
-.debug_str      0x00000000    0x8b927
- .debug_str     0x00000000    0x8b927 ./Core/Src/main.o
-                              0x87bee (size before relaxing)
- .debug_str     0x0008b927    0x86e2e ./Core/Src/motor_control.o
- .debug_str     0x0008b927    0x83e96 ./Core/Src/radar.o
- .debug_str     0x0008b927    0x84188 ./Core/Src/stm32f1xx_hal_msp.o
- .debug_str     0x0008b927    0x864ab ./Core/Src/stm32f1xx_it.o
- .debug_str     0x0008b927     0x6fdb ./Core/Src/sysmem.o
- .debug_str     0x0008b927    0x836d1 ./Core/Src/system_stm32f1xx.o
- .debug_str     0x0008b927    0x86275 ./Core/Src/uart_link.o
- .debug_str     0x0008b927       0x62 ./Core/Startup/startup_stm32f103c8tx.o
- .debug_str     0x0008b927    0x83e04 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
- .debug_str     0x0008b927    0x83d50 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
- .debug_str     0x0008b927    0x83a57 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
- .debug_str     0x0008b927    0x83b00 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
- .debug_str     0x0008b927    0x84b02 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
- .debug_str     0x0008b927    0x8430e ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
- .debug_str     0x0008b927    0x84171 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
- .debug_str     0x0008b927      0x721 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
- .debug_str     0x0008b927      0x4ec d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-snprintf.o)
- .debug_str     0x0008b927      0x192 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memset.o)
- .debug_str     0x0008b927      0x180 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strncmp.o)
- .debug_str     0x0008b927      0x4bd d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reent.o)
- .debug_str     0x0008b927      0x49e d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-impure.o)
- .debug_str     0x0008b927      0x498 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-errno.o)
- .debug_str     0x0008b927      0x1df d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-init.o)
- .debug_str     0x0008b927      0x2f1 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
- .debug_str     0x0008b927       0x9e d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strcmp.o)
- .debug_str     0x0008b927       0x9e d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memcpy.o)
- .debug_str     0x0008b927      0x188 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen-stub.o)
- .debug_str     0x0008b927      0x51e d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-freer.o)
- .debug_str     0x0008b927      0x57f d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
- .debug_str     0x0008b927      0x520 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mlock.o)
- .debug_str     0x0008b927      0x7e7 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
- .debug_str     0x0008b927      0x77d d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
- .debug_str     0x0008b927      0x1b1 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memmove.o)
- .debug_str     0x0008b927      0x4a7 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-sbrkr.o)
- .debug_str     0x0008b927      0x1a2 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memchr-stub.o)
- .debug_str     0x0008b927      0x514 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reallocr.o)
- .debug_str     0x0008b927      0x4e7 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-msizer.o)
+.debug_str      0x00000000    0x8bcc6
+ .debug_str     0x00000000    0x8bcc6 ./Core/Src/main.o
+                              0x87e54 (size before relaxing)
+ .debug_str     0x0008bcc6    0x8702c ./Core/Src/motor_control.o
+ .debug_str     0x0008bcc6    0x8418e ./Core/Src/radar.o
+ .debug_str     0x0008bcc6    0x84187 ./Core/Src/stm32f1xx_hal_msp.o
+ .debug_str     0x0008bcc6    0x864be ./Core/Src/stm32f1xx_it.o
+ .debug_str     0x0008bcc6     0x6fdb ./Core/Src/sysmem.o
+ .debug_str     0x0008bcc6    0x836d1 ./Core/Src/system_stm32f1xx.o
+ .debug_str     0x0008bcc6    0x86275 ./Core/Src/uart_link.o
+ .debug_str     0x0008bcc6       0x62 ./Core/Startup/startup_stm32f103c8tx.o
+ .debug_str     0x0008bcc6    0x83e04 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
+ .debug_str     0x0008bcc6    0x83d50 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+ .debug_str     0x0008bcc6    0x83a57 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
+ .debug_str     0x0008bcc6    0x83b00 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
+ .debug_str     0x0008bcc6    0x84b02 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
+ .debug_str     0x0008bcc6    0x8430e ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
+ .debug_str     0x0008bcc6    0x84171 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
+ .debug_str     0x0008bcc6      0x721 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
+ .debug_str     0x0008bcc6      0x4ec d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-snprintf.o)
+ .debug_str     0x0008bcc6      0x192 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memset.o)
+ .debug_str     0x0008bcc6      0x180 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strncmp.o)
+ .debug_str     0x0008bcc6      0x4bd d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reent.o)
+ .debug_str     0x0008bcc6      0x49e d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-impure.o)
+ .debug_str     0x0008bcc6      0x498 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-errno.o)
+ .debug_str     0x0008bcc6      0x1df d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-init.o)
+ .debug_str     0x0008bcc6      0x2f1 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
+ .debug_str     0x0008bcc6       0x9e d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strcmp.o)
+ .debug_str     0x0008bcc6       0x9e d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memcpy.o)
+ .debug_str     0x0008bcc6      0x188 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen-stub.o)
+ .debug_str     0x0008bcc6      0x51e d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-freer.o)
+ .debug_str     0x0008bcc6      0x57f d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
+ .debug_str     0x0008bcc6      0x520 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mlock.o)
+ .debug_str     0x0008bcc6      0x7e7 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
+ .debug_str     0x0008bcc6      0x77d d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
+ .debug_str     0x0008bcc6      0x1b1 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memmove.o)
+ .debug_str     0x0008bcc6      0x4a7 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-sbrkr.o)
+ .debug_str     0x0008bcc6      0x1a2 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memchr-stub.o)
+ .debug_str     0x0008bcc6      0x514 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reallocr.o)
+ .debug_str     0x0008bcc6      0x4e7 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-msizer.o)
 
 .comment        0x00000000       0x12
  .comment       0x00000000       0x12 ./Core/Src/main.o
@@ -4328,42 +4399,42 @@ LOAD d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/thumb/v7-m/nofp\libgcc
  .comment       0x00000012       0x13 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reallocr.o)
  .comment       0x00000012       0x13 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-msizer.o)
 
-.debug_frame    0x00000000     0x3c5c
- .debug_frame   0x00000000      0x1f8 ./Core/Src/main.o
- .debug_frame   0x000001f8      0x250 ./Core/Src/motor_control.o
- .debug_frame   0x00000448      0x1cc ./Core/Src/radar.o
- .debug_frame   0x00000614       0xd4 ./Core/Src/stm32f1xx_hal_msp.o
- .debug_frame   0x000006e8      0x1ac ./Core/Src/stm32f1xx_it.o
- .debug_frame   0x00000894       0x34 ./Core/Src/sysmem.o
- .debug_frame   0x000008c8       0x58 ./Core/Src/system_stm32f1xx.o
- .debug_frame   0x00000920       0xa4 ./Core/Src/uart_link.o
- .debug_frame   0x000009c4      0x334 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
- .debug_frame   0x00000cf8      0x428 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
- .debug_frame   0x00001120      0x14c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
- .debug_frame   0x0000126c      0x218 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
- .debug_frame   0x00001484     0x11b8 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
- .debug_frame   0x0000263c      0x638 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
- .debug_frame   0x00002c74      0x944 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
- .debug_frame   0x000035b8      0x13c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
- .debug_frame   0x000036f4       0x94 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-snprintf.o)
- .debug_frame   0x00003788       0x2c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memset.o)
- .debug_frame   0x000037b4       0x38 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strncmp.o)
- .debug_frame   0x000037ec       0x40 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reent.o)
- .debug_frame   0x0000382c       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-errno.o)
- .debug_frame   0x0000384c       0x2c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-init.o)
- .debug_frame   0x00003878       0xb0 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
- .debug_frame   0x00003928       0x3c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strcmp.o)
- .debug_frame   0x00003964       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen-stub.o)
- .debug_frame   0x00003984       0x58 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-freer.o)
- .debug_frame   0x000039dc       0x5c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
- .debug_frame   0x00003a38       0x30 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mlock.o)
- .debug_frame   0x00003a68       0x98 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
- .debug_frame   0x00003b00       0x6c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
- .debug_frame   0x00003b6c       0x40 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memmove.o)
- .debug_frame   0x00003bac       0x2c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-sbrkr.o)
- .debug_frame   0x00003bd8       0x2c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memchr-stub.o)
- .debug_frame   0x00003c04       0x38 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reallocr.o)
- .debug_frame   0x00003c3c       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-msizer.o)
+.debug_frame    0x00000000     0x3d9c
+ .debug_frame   0x00000000      0x200 ./Core/Src/main.o
+ .debug_frame   0x00000200      0x250 ./Core/Src/motor_control.o
+ .debug_frame   0x00000450      0x304 ./Core/Src/radar.o
+ .debug_frame   0x00000754       0xd4 ./Core/Src/stm32f1xx_hal_msp.o
+ .debug_frame   0x00000828      0x1ac ./Core/Src/stm32f1xx_it.o
+ .debug_frame   0x000009d4       0x34 ./Core/Src/sysmem.o
+ .debug_frame   0x00000a08       0x58 ./Core/Src/system_stm32f1xx.o
+ .debug_frame   0x00000a60       0xa4 ./Core/Src/uart_link.o
+ .debug_frame   0x00000b04      0x334 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal.o
+ .debug_frame   0x00000e38      0x428 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_cortex.o
+ .debug_frame   0x00001260      0x14c ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_gpio.o
+ .debug_frame   0x000013ac      0x218 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.o
+ .debug_frame   0x000015c4     0x11b8 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.o
+ .debug_frame   0x0000277c      0x638 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.o
+ .debug_frame   0x00002db4      0x944 ./Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.o
+ .debug_frame   0x000036f8      0x13c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-findfp.o)
+ .debug_frame   0x00003834       0x94 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-snprintf.o)
+ .debug_frame   0x000038c8       0x2c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memset.o)
+ .debug_frame   0x000038f4       0x38 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strncmp.o)
+ .debug_frame   0x0000392c       0x40 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reent.o)
+ .debug_frame   0x0000396c       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-errno.o)
+ .debug_frame   0x0000398c       0x2c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-init.o)
+ .debug_frame   0x000039b8       0xb0 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-lock.o)
+ .debug_frame   0x00003a68       0x3c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strcmp.o)
+ .debug_frame   0x00003aa4       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-strlen-stub.o)
+ .debug_frame   0x00003ac4       0x58 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-freer.o)
+ .debug_frame   0x00003b1c       0x5c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mallocr.o)
+ .debug_frame   0x00003b78       0x30 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-mlock.o)
+ .debug_frame   0x00003ba8       0x98 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-svfprintf.o)
+ .debug_frame   0x00003c40       0x6c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-nano-vfprintf_i.o)
+ .debug_frame   0x00003cac       0x40 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memmove.o)
+ .debug_frame   0x00003cec       0x2c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-sbrkr.o)
+ .debug_frame   0x00003d18       0x2c d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-memchr-stub.o)
+ .debug_frame   0x00003d44       0x38 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-reallocr.o)
+ .debug_frame   0x00003d7c       0x20 d:/msys64/ucrt64/bin/../lib/gcc/arm-none-eabi/12.2.0/../../../../arm-none-eabi/lib/thumb/v7-m/nofp\libc_nano.a(libc_a-msizer.o)
 
 .debug_line_str
                 0x00000000       0xe3
