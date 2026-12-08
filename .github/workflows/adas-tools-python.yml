@@ -17,5 +17,23 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install --upgrade pip && pip install numpy opencv-python-headless pillow psutil
       - name: Run Tool 1/2/3 & Mock CYD HTTP tests
-        working-directory: 1_bat_tool
+        working-directory: ma_nguon
         run: python -m unittest tests.test_tools_isolation tests.test_cyd_protocol tests.test_ldw_metric_diagnostics tests.test_fcw_voice_freshness tests.test_fcw_screen -v
+      - name: Check launcher and data layout
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          root = Path.cwd()
+          launch = root / "1_bat_tool"
+          assert {p.name for p in launch.iterdir()} == {"00_WIFI.bat","00_AUDIO.bat","01_LDW.bat","02_FCW.bat","03_LKA.bat","README.md"}
+          for name in ("01_LDW","02_FCW","03_LKA","00_AUDIO"):
+              assert "ma_nguon" in (launch / (name+".bat")).read_text()
+          for kind in ("tool01_ldw","tool02_fcw","tool03_lka"):
+              assert (root/"ma_nguon"/kind/"main.py").is_file()
+          assert (root/"data_chay/cau_hinh/murtaza_cfg.json").is_file()
+          assert (root/"data_chay/cau_hinh/pipeline_c_test_cfg.json").is_file()
+          assert not (root/"data_chay/camera_shared").exists()
+          assert not (root/"data_chay/tool01_publisher.lock").exists()
+          assert not list((root/"data_chay").glob("*.mp4"))
+          assert not list((root/"data_chay").glob("*.csv"))
+          PY

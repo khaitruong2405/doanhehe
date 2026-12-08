@@ -1,6 +1,6 @@
 from .client import ROOT
 
-CONFIG = ROOT / "1_bat_tool" / "cau_hinh"
+CONFIG = ROOT / "ma_nguon" / "cau_hinh"
 RUNS = CONFIG.parent.parent / 'data_chay' / 'yolo_dataset' / 'runs'
 REFERENCE = CONFIG.parent / 'hieu_chinh_va_day_lai' / 'yolo' / 'Model' / 'autonomous_vehicle.pt'
 

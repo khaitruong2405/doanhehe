@@ -432,7 +432,7 @@ class GiaoDienTichHop(GiaoDienMoi):
         if self.anh_goc is None or not self.thoi_diem_anh or time.monotonic()-self.thoi_diem_anh>.5:
             messagebox.showwarning('Ghi dữ liệu','Chưa có ảnh camera mới.',parent=self._root);return
         import uuid
-        folder=Path(__file__).resolve().parents[1]/'du_lieu_kiem_thu'/('ep_'+time.strftime('%Y%m%d_%H%M%S')+'_'+uuid.uuid4().hex[:6])
+        folder=Path(__file__).resolve().parents[2]/'data_chay'/'du_lieu_kiem_thu'/('ep_'+time.strftime('%Y%m%d_%H%M%S')+'_'+uuid.uuid4().hex[:6])
         try:
             self._recorder=GhiDuLieu(folder,{'roi':self.cac_vung,'metric':self._metric_cfg,'vehicle_cm':{'length':26,'width':17.5,'track':13.5,'wheelbase':11.5,'camera_height':None,'camera_behind_front':20,'blind':None,'lane_width':27,'dash_length':10,'dash_gap':7},'body_mask':self._body_cfg,'note':'Manual observation; CYD command telemetry only, not measured PWM. Camera height/blind unknown after relocation; camera behind front 20 cm user reported.'},cyd_ip=self.cyd_ip)
         except Exception as exc:messagebox.showerror('Ghi dữ liệu',str(exc),parent=self._root);return
@@ -444,7 +444,7 @@ class GiaoDienTichHop(GiaoDienMoi):
     def _open_record(self):
         from tkinter import messagebox
         import os
-        folder=self._recorder.folder if self._recorder else Path(__file__).resolve().parents[1]/'du_lieu_kiem_thu'
+        folder=self._recorder.folder if self._recorder else Path(__file__).resolve().parents[2]/'data_chay'/'du_lieu_kiem_thu'
         folder.mkdir(parents=True,exist_ok=True)
         if hasattr(os,'startfile'):os.startfile(str(folder))
         else:messagebox.showinfo('Thư mục',str(folder),parent=self._root)

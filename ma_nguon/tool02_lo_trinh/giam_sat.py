@@ -36,7 +36,7 @@ FG = '#f5f5f5'
 ACCENT = '#2563eb'
 CAMERA_MAX_AGE = .5
 LANE_MAX_AGE = .3
-BENCHMARK = CONFIG.parent.parent / 'data_chay' / 'benchmark_nhanh_3.csv'
+BENCHMARK = CONFIG.parent.parent / 'data_chay' / 'ket_qua' / 'benchmark_nhanh_3.csv'
 
 
 def load_config():

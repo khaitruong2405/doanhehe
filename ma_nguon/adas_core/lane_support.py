@@ -6,7 +6,7 @@ from pathlib import Path
 from hieu_chinh_va_day_lai.hinh_anh.murtaza_core import DEFAULTS
 
 ROOT=Path(__file__).resolve().parents[2]
-CFG=ROOT/'data_chay'/'murtaza_cfg.json'
+CFG=ROOT/'data_chay'/'cau_hinh' / 'murtaza_cfg.json'
 def load_murtaza():
     cfg=dict(DEFAULTS)
     try:

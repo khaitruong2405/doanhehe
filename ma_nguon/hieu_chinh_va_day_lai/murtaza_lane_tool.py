@@ -103,7 +103,7 @@ class MurtazaLaneTool(tk.Tk):
         self.title("Murtaza BEV + Histogram Lane Tool")
         self.geometry("1280x620")
         self.configure(bg="#181a1f")
-        self.cfg_path = Path(__file__).resolve().parents[2] / "data_chay" / "murtaza_cfg.json"
+        self.cfg_path = Path(__file__).resolve().parents[2] / "data_chay" / "cau_hinh" / "murtaza_cfg.json"
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._frames = Queue(1)

@@ -268,7 +268,7 @@ class LKAWindow(tk.Tk):
         self._fit_mode = 'vua'
         self._shown = None
         self._settings_open = False
-        self.cfg_path = Path(__file__).resolve().parents[2] / "data_chay" / "murtaza_cfg.json"
+        self.cfg_path = Path(__file__).resolve().parents[2] / "data_chay" / "cau_hinh" / "murtaza_cfg.json"
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._frames = Queue(1)

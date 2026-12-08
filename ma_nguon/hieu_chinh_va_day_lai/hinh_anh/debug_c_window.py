@@ -35,7 +35,7 @@ class DebugCWindow(tk.Tk):
         self.geometry("1360x820")
         self.configure(bg="#181a1f")
         self.snapshot = CACHE / "latest.bin"
-        self.cfg_path = Path(__file__).resolve().parents[3] / "data_chay" / "pipeline_c_test_cfg.json"
+        self.cfg_path = Path(__file__).resolve().parents[3] / "data_chay" / "cau_hinh" / "pipeline_c_test_cfg.json"
         self.pipe_v2 = PipelineCLane()
         self.pipe_v3 = PipelineCV3()
         self.pipe_scan = PipelineScanline()

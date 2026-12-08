@@ -30,7 +30,7 @@ LANE_MODES = ('live_v3_lane', 'live_v3_dynamic', 'live_v3_lka')
 
 
 def load_murtaza(defaults):
-    path = Path(__file__).resolve().parents[2] / 'data_chay' / 'murtaza_cfg.json'
+    path = Path(__file__).resolve().parents[2] / 'data_chay' / 'cau_hinh' / 'murtaza_cfg.json'
     limits = {
         'top_w': (20, 95), 'top_y': (20, 85), 'bot_w': (40, 100), 'bot_y': (70, 100),
         'white_thr': (80, 240), 'avg_frames': (1, 20),

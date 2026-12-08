@@ -16,7 +16,7 @@ class LanePreview:
     def __init__(self, config):
         self.roi = config / 'cau_hinh_vung_quan_sat.json'
         self.body = config / 'cau_hinh_mask_than_xe.json'
-        self.warp = config.parents[1] / 'data_chay' / 'murtaza_cfg.json'
+        self.warp = config.parents[1] / 'data_chay' / 'cau_hinh' / 'murtaza_cfg.json'
         self.key = None
         self.history = deque()
         self.reset()

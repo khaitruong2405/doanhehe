@@ -11,7 +11,7 @@ def main():
     import torch
     from ultralytics import YOLO
     root=Path(__file__).resolve().parents[2]
-    model_path=root/"1_bat_tool/hieu_chinh_va_day_lai/yolo/Model/autonomous_vehicle.pt"
+    model_path=root/"ma_nguon/hieu_chinh_va_day_lai/yolo/Model/autonomous_vehicle.pt"
     cap=cv2.VideoCapture(args.video)
     frames=[]
     while len(frames)<args.frames:
@@ -22,8 +22,8 @@ def main():
     if not frames:raise SystemExit("No readable frames")
     device=0 if torch.cuda.is_available() else "cpu"
     profiles=[(640,False),(320,False)]+([(320,True),(256,True)] if device==0 else [])
-    out=root/"data_chay"/("fcw_benchmark_"+datetime.now().strftime("%Y%m%d_%H%M%S")+".csv")
-    out.parent.mkdir(exist_ok=True)
+    out=root/"data_chay"/"ket_qua"/("fcw_benchmark_"+datetime.now().strftime("%Y%m%d_%H%M%S")+".csv")
+    out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w",newline="",encoding="utf-8") as stream:
         writer=csv.writer(stream)
         writer.writerow(["imgsz","precision","frames","mean_ms","p95_ms","fps","detections","mean_conf","error"])

@@ -42,7 +42,7 @@ def _speak_lamp(mode):
 
     clip = {'L': 'turn_left', 'R': 'turn_right'}.get(mode)
     if clip:
-        project = next((p for p in Path(__file__).resolve().parents if (p/'1_bat_tool').is_dir()), None)
+        project = next((p for p in Path(__file__).resolve().parents if (p/'ma_nguon').is_dir()), None)
         if project is not None:
             path = project/'firmware'/'ESP32_CYD'/'audio'/'voice'/(clip+'.pcm')
             if path.is_file():

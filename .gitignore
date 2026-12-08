@@ -17,3 +17,10 @@ mang_chung/config/wifi.bootstrap.json
 
 # Archive contains private keys and Wi-Fi tokens
 AUDIT_LKA_EXPORT.zip
+
+# Runtime cache and generated output (tracked historic CSVs remain preserved)
+/data_chay/camera_shared/
+/data_chay/*.lock
+/data_chay/*.local.json
+/data_chay/ket_qua/perf_*.csv
+/data_chay/ket_qua/fcw_benchmark_*.csv

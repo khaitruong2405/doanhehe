@@ -16,7 +16,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 DATASET = ROOT / 'data_chay' / 'yolo_dataset'
 DEFAULT_DATA = DATASET / 'dataset.yaml'
-REFERENCE = ROOT / '1_bat_tool' / 'hieu_chinh_va_day_lai' / 'yolo' / 'Model' / 'autonomous_vehicle.pt'
+REFERENCE = ROOT / 'ma_nguon' / 'hieu_chinh_va_day_lai' / 'yolo' / 'Model' / 'autonomous_vehicle.pt'
 
 
 def capture():

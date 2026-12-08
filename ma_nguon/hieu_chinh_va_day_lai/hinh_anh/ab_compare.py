@@ -140,7 +140,7 @@ class ABCompareWindow(tk.Tk):
     def finish_collect(self):
         self.collecting = False
         self.btn_collect.configure(text="Bắt đầu thu 1000 frame", bg="#2563eb")
-        out_csv = Path(__file__).resolve().parents[3] / "data_chay" / "abc_live_1000.csv"
+        out_csv = Path(__file__).resolve().parents[3] / "data_chay" / "ket_qua" / "abc_live_1000.csv"
         out_csv.parent.mkdir(parents=True, exist_ok=True)
         with out_csv.open("w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)

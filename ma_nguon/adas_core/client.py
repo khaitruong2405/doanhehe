@@ -51,7 +51,7 @@ def ensure():
             env['PYTHONIOENCODING'] = 'utf-8:backslashreplace'
             env['PYTHONIOENCODING'] = 'utf-8:backslashreplace'
             env['PYTHONPATH'] = os.pathsep.join(map(str, (
-                ROOT / '1_bat_tool', ROOT / 'mang_chung', ROOT)))
+                ROOT / 'ma_nguon', ROOT / 'mang_chung', ROOT)))
             run_dir = ROOT / 'data_chay'
             run_dir.mkdir(exist_ok=True)
             with (run_dir / 'adas_core.log').open('ab') as log:
