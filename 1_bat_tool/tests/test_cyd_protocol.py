@@ -172,3 +172,51 @@ class TestCYDProtocol(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestLKASessionDiagnostics(unittest.TestCase):
+    def setUp(self):
+        self.status = {
+            "ok": True, "ecu_online": True, "requested_mode": "MANUAL",
+            "adas": {"ready": True, "pending": False, "lka": True,
+                     "protocol": 2, "aeb_confirmed": True, "lka_generation": 7},
+        }
+
+    def test_valid_session(self):
+        from unittest.mock import patch
+        from adas_core.tool_protocol import lka_session
+        with patch("adas_core.tool_protocol.exchange", return_value=self.status):
+            self.assertEqual(lka_session("mock"), 7)
+
+    def test_each_gate_rejects(self):
+        from unittest.mock import patch
+        from adas_core.tool_protocol import lka_session
+        from copy import deepcopy
+        cases = [
+            (None, "ecu_online", False, "ECU_OFFLINE"),
+            (None, "requested_mode", "AUTO", "NOT_MANUAL"),
+            ("adas", "ready", False, "ADAS_NOT_READY"),
+            ("adas", "pending", True, "FEATURE_SYNC_PENDING_OR_UNKNOWN"),
+            ("adas", "lka", False, "CYD_LKA_OFF_OR_UNKNOWN"),
+            ("adas", "protocol", 1, "PROTOCOL_MISMATCH"),
+            ("adas", "aeb_confirmed", False, "FEATURE_STATE_UNCONFIRMED"),
+            ("adas", "lka_generation", -1, "GENERATION_INVALID"),
+            ("adas", "lka_generation", True, "GENERATION_INVALID"),
+            ("adas", "lka_generation", 2**32, "GENERATION_INVALID"),
+        ]
+        for group, key, value, reason in cases:
+            with self.subTest(reason=reason, value=value):
+                status = deepcopy(self.status)
+                (status[group] if group else status)[key] = value
+                with patch("adas_core.tool_protocol.exchange", return_value=status):
+                    with self.assertRaisesRegex(OSError, reason):
+                        lka_session("mock")
+
+    def test_multiple_reasons_and_malformed_adas(self):
+        from adas_core.tool_protocol import lka_session_reasons
+        self.status["ecu_online"] = False
+        self.status["adas"] = []
+        reasons = lka_session_reasons(self.status)
+        self.assertIn("ECU_OFFLINE", reasons)
+        self.assertIn("CYD_LKA_OFF_OR_UNKNOWN", reasons)
+        self.assertIn("GENERATION_INVALID", reasons)

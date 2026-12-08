@@ -31,13 +31,35 @@ def exchange(host, path, payload=None, key=None):
     finally:
         conn.close()
 
+def lka_session_reasons(status):
+    """Read-only diagnostics; every original session gate remains mandatory."""
+    settings = status.get("adas")
+    if not isinstance(settings, dict):
+        settings = {}
+    reasons = []
+    if status.get("ecu_online") is not True:
+        reasons.append("ECU_OFFLINE")
+    if status.get("requested_mode") != "MANUAL":
+        reasons.append("NOT_MANUAL")
+    if settings.get("ready") is not True:
+        reasons.append("ADAS_NOT_READY")
+    if settings.get("pending") is not False:
+        reasons.append("FEATURE_SYNC_PENDING_OR_UNKNOWN")
+    if settings.get("lka") is not True:
+        reasons.append("CYD_LKA_OFF_OR_UNKNOWN")
+    if settings.get("protocol") != 2:
+        reasons.append("PROTOCOL_MISMATCH")
+    if settings.get("aeb_confirmed") is not True:
+        reasons.append("FEATURE_STATE_UNCONFIRMED")
+    generation = settings.get("lka_generation")
+    if type(generation) is not int or not 0 <= generation <= 0xffffffff:
+        reasons.append("GENERATION_INVALID")
+    return reasons
+
+
 def lka_session(host):
     status = exchange(host, "/api/car/status")
-    settings = status.get("adas") or {}
-    if (status.get("ecu_online") is not True or status.get("requested_mode") != "MANUAL"
-        or settings.get("ready") is not True or settings.get("pending") is not False
-        or settings.get("lka") is not True or settings.get("protocol") != 2
-        or settings.get("aeb_confirmed") is not True
-        or type(settings.get("lka_generation")) is not int):
-        raise OSError("LKA session unavailable")
-    return settings["lka_generation"]
+    reasons = lka_session_reasons(status)
+    if reasons:
+        raise OSError("LKA session: " + " | ".join(reasons))
+    return status["adas"]["lka_generation"]
