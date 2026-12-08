@@ -122,3 +122,40 @@ class TestLKATuning(unittest.TestCase):
         self.assertEqual(normalized_tuning({"gain": "bad", "deadband": None}),
                          {"gain": .35, "deadband": 5, "max_trim": 15})
         self.assertEqual(calculate_trim(float("nan"), {}), 0)
+
+
+class TestLKAPairedCenters(unittest.TestCase):
+    def test_balanced_center_with_unequal_brightness_width(self):
+        from tool03_lka.main import paired_lane_centers
+        mask = np.zeros((240,320), np.uint8)
+        mask[:,55:65] = 255
+        mask[:,250:270] = 255
+        near, far = paired_lane_centers(mask)
+        self.assertAlmostEqual(near[0], 159.5)
+        self.assertAlmostEqual(far[0]-near[0], 0)
+
+    def test_single_boundary_is_not_a_center(self):
+        from tool03_lka.main import paired_lane_centers
+        mask = np.zeros((240,320), np.uint8)
+        mask[:,250:260] = 255
+        self.assertIsNone(paired_lane_centers(mask))
+
+    def test_curved_pair_preserves_direction(self):
+        from tool03_lka.main import paired_lane_centers
+        mask = np.zeros((240,320), np.uint8)
+        for y in range(240):
+            shift = (240-y)//8
+            mask[y,40+shift:50+shift] = 255
+            mask[y,240+shift:250+shift] = 255
+        near, far = paired_lane_centers(mask)
+        self.assertGreater(far[0]-near[0], 0)
+
+    def test_applied_pwm_uses_only_fresh_stm32_fields(self):
+        from tool03_lka.main import applied_pwm
+        status = {"ecu_online":True,"aeb_test_valid":True,"applied_left":-24,"applied_right":-30}
+        self.assertEqual(applied_pwm(status),(-24,-30))
+        self.assertEqual(applied_pwm(dict(status,applied_left=0,applied_right=0)),(0,0))
+        self.assertIsNone(applied_pwm(dict(status,aeb_test_valid=False)))
+        self.assertIsNone(applied_pwm(dict(status,ecu_online=False)))
+        self.assertIsNone(applied_pwm(dict(status,applied_left=True)))
+        self.assertIsNone(applied_pwm({"ecu_online":True,"manual_left":-30,"manual_right":-30}))

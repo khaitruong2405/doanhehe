@@ -1,7 +1,7 @@
 """Tool 3 - LKA (Lane Keeping Assist): steering-only assist; Web CYD retains motion authority."""
 import http.client
 import ipaddress
-from adas_core.tool_protocol import pairing_key, lka_session
+from adas_core.tool_protocol import pairing_key, exchange, lka_session_reasons
 import json
 import os
 import sys
@@ -68,6 +68,48 @@ def _fit_photo(img_bgr, pw, ph):
     return ImageTk.PhotoImage(Image.fromarray(rgb))
 
 
+def applied_pwm(status):
+    """STM32-reported applied PWM, never substitute a CYD command for telemetry."""
+    if status.get("ecu_online") is not True or status.get("aeb_test_valid") is not True:
+        return None
+    left, right = status.get("applied_left"), status.get("applied_right")
+    if any(type(v) is not int or not -100 <= v <= 100 for v in (left, right)):
+        return None
+    return left, right
+
+
+def paired_lane_centers(mask):
+    """Pair white runs on the same row, then robustly aggregate near/far bands."""
+    h, w = mask.shape[:2]
+    def band(lo, hi):
+        rows = []
+        for y in range(int(h*lo), int(h*hi)):
+            white = mask[y] != 0
+            edges = np.flatnonzero(np.diff(np.r_[False, white, False]))
+            runs = [(a, b) for a, b in zip(edges[::2], edges[1::2])
+                    if 2 <= b-a <= max(3, .15*w)]
+            if len(runs) != 2:
+                continue
+            (a,b),(c,d) = runs
+            left, right = (a+b-1)/2, (c+d-1)/2
+            if .15*w <= right-left <= .95*w:
+                rows.append((left,right,y))
+        if len(rows) < max(4, int(h*(hi-lo)*.25)):
+            return None
+        values = np.asarray(rows, dtype=float)
+        widths = values[:,1]-values[:,0]
+        typical = np.median(widths)
+        keep = np.abs(widths-typical) <= max(3, .25*typical)
+        if np.count_nonzero(keep) < max(4, int(h*(hi-lo)*.25)):
+            return None
+        left,right,y = np.median(values[keep], axis=0)
+        return float((left+right)/2), float(y), float(right-left)
+    near, far = band(.75, .99), band(.38, .62)
+    if near is None or far is None or not .5 <= far[2]/near[2] <= 2:
+        return None
+    return near, far
+
+
 def process_lka_lane(frame_bgr, cfg, history):
     t0 = time.perf_counter_ns()
     h, w = frame_bgr.shape[:2]
@@ -97,19 +139,12 @@ def process_lka_lane(frame_bgr, cfg, history):
     roi_ok = 0 <= ty < by <= h and (by - ty) >= 4
     mask = cv2.warpPerspective(white, mat, (w, h), flags=cv2.INTER_NEAREST)
 
-    def _hist_center(img_bin, min_per):
-        col_sum = np.count_nonzero(img_bin, axis=0)
-        max_v = int(np.max(col_sum))
-        # Reject empty or very weak evidence, rather than fabricate a point.
-        if max_v < 4:
-            return None
-        idx = np.flatnonzero(col_sum >= min_per * max_v)
-        return float(np.mean(idx)) if idx.size else None
-
-    mid_pt = _hist_center(mask[int(0.75 * h):, :], 0.5) if roi_ok else None
-    base_pt = _hist_center(mask, 0.9) if roi_ok else None
-    valid = mid_pt is not None and base_pt is not None
+    pair = paired_lane_centers(mask) if roi_ok else None
+    valid = pair is not None
+    mid_pt, near_y, _ = pair[0] if valid else (None, None, None)
+    base_pt, far_y, _ = pair[1] if valid else (None, None, None)
     raw_curve = (base_pt - mid_pt) if valid else None
+    offset_px = (mid_pt - (w-1)/2) if valid else None
     n = max(1, min(20, int(cfg.get("avg_frames", 10))))
     if valid:
         history.append(raw_curve)
@@ -121,16 +156,17 @@ def process_lka_lane(frame_bgr, cfg, history):
         curve = 0.0  # invalid; never sent as a valid trim
 
     res_vis = warp.copy()
+    cv2.line(res_vis, (w//2, int(.38*h)), (w//2, h-1), (180,180,180), 1)
     if valid:
-        cv2.circle(res_vis, (int(mid_pt), int(0.87 * h)), 6, (0, 255, 255), -1)
-        cv2.circle(res_vis, (int(base_pt), int(0.50 * h)), 6, (0, 255, 0), -1)
-        cv2.line(res_vis, (int(mid_pt), int(0.87 * h)), (int(base_pt), int(0.50 * h)), (0, 255, 255), 2)
+        cv2.circle(res_vis, (int(mid_pt), int(near_y)), 6, (0, 255, 255), -1)
+        cv2.circle(res_vis, (int(base_pt), int(far_y)), 6, (0, 255, 0), -1)
+        cv2.line(res_vis, (int(mid_pt), int(near_y)), (int(base_pt), int(far_y)), (0, 255, 255), 2)
     cv2.putText(res_vis, f"Curve: {curve:+.1f}" if valid else "NO_LANE", (8, 22),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255) if valid else (0, 100, 255), 2)
 
     dt_ms = (time.perf_counter_ns() - t0) / 1e6
     mask_bgr = cv2.cvtColor(mask, cv2.COLOR_GRAY2BGR)
-    return orig_vis, mask_bgr, res_vis, {"valid": valid, "curve": curve, "raw_curve": raw_curve, "samples": len(history), "window": n, "ms": dt_ms}
+    return orig_vis, mask_bgr, res_vis, {"valid": valid, "curve": curve, "raw_curve": raw_curve, "offset_px": offset_px, "samples": len(history), "window": n, "ms": dt_ms}
 
 
 class LKAWindow(tk.Tk):
@@ -163,6 +199,8 @@ class LKAWindow(tk.Tk):
         self._assist_reply = None
         self._assist_error = "Waiting for CYD"
         self._assist_reply_at = 0.0
+        self._pwm_sample = None
+        self._pwm_request_at = 0.0
         self._assist_wake = threading.Event()
         self._last_stamp = None
 
@@ -466,6 +504,7 @@ class LKAWindow(tk.Tk):
                 self._cyd_host = host
             self._assist_requested = requested
             self._assist_reply = None
+            self._pwm_sample = None
             self._assist_error = "Waiting for CYD ACK"
         self._assist_wake.set()
 
@@ -504,28 +543,42 @@ class LKAWindow(tk.Tk):
             cn.close()
 
     def _assist_worker(self):
-        # One network worker only; no concurrent POSTs or motor commands.
+        # Single network worker. Reuse the session GET for PWM observation.
         last_off_host = None
         while True:
             closing = self._stop.is_set()
             with self._lock:
                 enabled = self._assist_requested and not closing
                 host = self._cyd_host
-                latest = self._latest
-                tuning = dict(self._cfg_snap)
-            if enabled or last_off_host != host:
-                valid = False
-                trim = 0
-                if enabled and latest is not None:
-                    info = latest[5]
-                    age = time.monotonic() - latest[6]
-                    valid = bool(info["valid"] and 0 <= age <= 0.30 and
-                                 np.isfinite(info["curve"]))
-                    if valid:
-                        curve = info["curve"]
-                        trim = calculate_trim(curve, tuning)
-                try:
-                    generation = lka_session(host) if enabled else 0
+            try:
+                generation = 0
+                if not closing:
+                    request_at = time.monotonic()
+                    telemetry = exchange(host, "/api/car/status")
+                    with self._lock:
+                        if self._cyd_host == host:
+                            self._pwm_sample = applied_pwm(telemetry)
+                            self._pwm_request_at = request_at
+                    if enabled:
+                        reasons = lka_session_reasons(telemetry)
+                        if reasons:
+                            raise OSError("LKA session: " + " | ".join(reasons))
+                        generation = telemetry["adas"]["lka_generation"]
+                if enabled or last_off_host != host or closing:
+                    # Re-read the newest frame and arm state AFTER the potentially slow GET.
+                    with self._lock:
+                        if not closing and (self._assist_requested != enabled or self._cyd_host != host):
+                            continue
+                        latest = self._latest
+                        tuning = dict(self._cfg_snap)
+                    valid = False
+                    trim = 0
+                    if enabled and latest is not None:
+                        info = latest[5]
+                        age = time.monotonic() - latest[6]
+                        valid = bool(info["valid"] and 0 <= age <= .30 and np.isfinite(info["curve"]))
+                        if valid:
+                            trim = calculate_trim(info["curve"], tuning)
                     reply = self._post_assist(host, enabled, valid, trim, generation=generation)
                     last_off_host = None if enabled else host
                     with self._lock:
@@ -533,15 +586,26 @@ class LKAWindow(tk.Tk):
                             self._assist_reply = reply
                             self._assist_error = ""
                             self._assist_reply_at = time.monotonic()
-                except Exception as exc:
-                    last_off_host = None
-                    with self._lock:
-                        if self._assist_requested == enabled and self._cyd_host == host:
-                            self._assist_reply = None
-                            self._assist_error = str(exc)
+            except Exception as exc:
+                last_off_host = None
+                with self._lock:
+                    if self._assist_requested == enabled and self._cyd_host == host:
+                        self._assist_reply = None
+                        self._assist_error = str(exc)
+                # Even when status GET fails, try the original OFF command.
+                if not enabled:
+                    try:
+                        reply = self._post_assist(host, False, False, 0, generation=0)
+                        last_off_host = host
+                        with self._lock:
+                            if not self._assist_requested and self._cyd_host == host:
+                                self._assist_reply = reply
+                                self._assist_reply_at = time.monotonic()
+                    except Exception:
+                        pass
             if closing:
                 break
-            self._assist_wake.wait(0.15 if enabled else (0.5 if last_off_host != host else 0.25))
+            self._assist_wake.wait(.15 if enabled else .5)
             self._assist_wake.clear()
 
     def _worker(self):
@@ -592,6 +656,8 @@ class LKAWindow(tk.Tk):
             error = self._assist_error
             reply_age = time.monotonic() - self._assist_reply_at
             enabled = self._assist_requested
+            pwm_sample = self._pwm_sample
+            pwm_elapsed = time.monotonic() - self._pwm_request_at
         if reply is None or reply_age > 0.55:
             if not enabled and reply is not None and reply.get("enabled") is False:
                 status = "Assist OFF | CYD OFF acknowledged"
@@ -605,16 +671,22 @@ class LKAWindow(tk.Tk):
             elif not reply.get("valid"):
                 state = "NO_LANE / STALE FRAME"
             else:
-                state = "ACTIVE" if reply.get("active") else "READY - press TIEN (HOLD)"
+                state = "ACTIVE" if reply.get("active") else "READY - press TIEN"
             status = (f"Assist {state} | CYD ACK | Trim={reply['trim']:+d} | "
                       f"CYD cmd L/R={reply['cyd_cmd_left']},{reply['cyd_cmd_right']}")
-        self.lbl_assist.configure(text=status + " | PWM Applied: UNKNOWN")
+        # CYD aeb_test_valid guarantees at most 350 ms at status generation.
+        # Add local elapsed time as a conservative upper bound, not measured UART age.
+        if pwm_sample is not None and 0 <= pwm_elapsed <= .50:
+            pwm_text = f"STM32 PWM L/R={pwm_sample[0]:+d},{pwm_sample[1]:+d} (age ≤ {350+int(pwm_elapsed*1000)}ms)"
+        else:
+            pwm_text = "STM32 PWM: NO FRESH TELEMETRY"
+        self.lbl_assist.configure(text=status + " | " + pwm_text)
         if latest is not None:
             fid, fps, o, m, r, info, stamp = latest
             age = time.monotonic() - stamp
             if info["valid"] and 0 <= age <= 0.30:
                 curve_text = (f"Raw={info['raw_curve']:+.1f} | Avg={info['curve']:+.1f} "
-                              f"({info['samples']}/{info['window']})")
+                              f"({info['samples']}/{info['window']}) | Center offset={info['offset_px']:+.1f}px")
             else:
                 curve_text = "NO_LANE" if not info["valid"] else "STALE FRAME"
             self.lbl_status.configure(text=f"ID={fid} | FPS={fps:.1f} | {info['ms']:.1f}ms | "

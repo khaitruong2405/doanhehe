@@ -1,0 +1,5 @@
+# Tool 3 — applied PWM and paired lane centers
+
+Read existing CYD /api/car/status fields applied_left/right only if ecu_online and aeb_test_valid. Report signed STM32 software telemetry, not oscilloscope measurement. Reuse active session GET, poll at 500 ms idle; expire local sample after 500 ms; age upper bound is CYD 350 ms plus local elapsed. Recheck frame freshness after GET. No new firmware fields or activation gates for PWM telemetry.
+
+Replace global histogram peak with paired white runs in near/far BEV rows. Require two plausible boundaries in each band, robust median center and width consistency; one boundary is not a valid center. Heuristic thresholds need calibration; retain signed far-minus-near curve, show lateral offset separately (not fed to steering yet). Keep existing gains, moving average, limits and network safety checks; no slew limiter in this change. Sign and real-world performance not validated. Four synthetic tests; lifted-wheel tests before driving. No changes to Tool 1/2, CYD, STM32 or AEB.
