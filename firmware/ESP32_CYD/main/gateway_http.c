@@ -1,5 +1,6 @@
 /* Laptop initiates connections; no inbound Windows firewall port required. */
 #include "gateway_http.h"
+#include "lka_pwm_mixer.h"
 #include "gateway_user_intent.h"
 #include "gateway_wifi.h"
 #include "gateway_uart.h"
@@ -39,17 +40,6 @@ static bool s_assist_valid = false;
 static bool s_assist_forward_active = false;
 static bool s_assist_blocked = false;
 
-/* Match the existing MANUAL forward mixer: negative means forward.
- * Positive trim follows the existing positive steer convention.
- * Speed remains the user-selected PWM ceiling; never boost either wheel. */
-static void assist_mix_forward(int speed, int trim, int *left, int *right) {
-    if (trim > speed) trim = speed;
-    if (trim < -speed) trim = -speed;
-    *left = -speed;
-    *right = -speed;
-    if (trim > 0) *left += trim;
-    else if (trim < 0) *right -= trim;
-}
 static bool s_lane_enabled;
 static int s_lane_left, s_lane_right;
 static uint32_t s_lane_sequence;

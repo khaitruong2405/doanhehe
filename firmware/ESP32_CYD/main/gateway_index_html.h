@@ -19,7 +19,7 @@ static const char GATEWAY_INDEX_HTML[] =
 "<div class=\"line\"><small id=\"address\">ESP32-CYD</small><span class=\"status\" id=\"motion\">CHƯA XÁC NHẬN</span></div>\n"
 "<div class=\"notice\" id=\"notice\" data-level=\"info\" role=\"status\" aria-live=\"polite\"><div class=\"line\"><small>THÔNG BÁO</small><button id=\"speaker\" type=\"button\" disabled style=\"min-height:34px;padding:2px 9px;font-size:11px\" aria-pressed=\"false\">Loa: chưa kết nối</button></div><p id=\"message\">Đang chờ trạng thái CYD</p></div>\n"
 "<div class=\"modes\"><button id=\"manual\" class=\"active\">MANUAL</button><button id=\"auto\">AUTO</button></div>\n"
-"<div class=\"pwm\"><div class=\"line\"><label for=\"speed\">Công suất PWM</label><output id=\"pwm\">25%</output></div><input id=\"speed\" type=\"range\" min=\"0\" max=\"100\" value=\"25\" step=\"1\"></div>\n"
+"<div class=\"pwm\"><div class=\"line\"><label for=\"speed\">PWM cơ sở (LKA)</label><output id=\"pwm\">25%</output></div><input id=\"speed\" type=\"range\" min=\"0\" max=\"100\" value=\"25\" step=\"1\"></div>\n"
 "<div id=\"manualPanel\"><label style=\"display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0;font-size:12px\"><input id=\"holdOption\" type=\"checkbox\" autocomplete=\"off\">HOLD</label><div class=\"pad\">\n"
 "<button class=\"up\" data-dir=\"1\"><span class=\"arrow\">⌃</span>Tiến</button>\n"
 "<button class=\"left\" data-dir=\"3\"><span class=\"arrow\">‹</span>Trái</button>\n"

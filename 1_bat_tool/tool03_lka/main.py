@@ -181,7 +181,7 @@ def select_lane(mask, tracker=None, width_pct=0):
 
 
 def steering_error(curve, offset_px):
-    """Pixel-domain lookahead error; existing trim sign convention retained."""
+    """Pixel-domain lookahead error; positive image error requests right turn."""
     return float(curve)+.5*float(offset_px)
 
 
@@ -372,7 +372,7 @@ class LKAWindow(tk.Tk):
             ('bot_w', 'Bottom Width %', 40, 100), ('bot_y', 'Bottom Y %', 70, 100),
             ('white_thr', 'Ngưỡng trắng', 80, 240), ('avg_frames', 'Average Frames', 1, 20),
             ('gain', 'Gain (Kp)', 0, 1), ('deadband', 'Deadband (px)', 0, 30),
-            ('max_trim', 'Max Trim (PWM %)', 0, 15),
+            ('max_trim', 'Max bù mỗi bánh (%)', 0, 15),
             ('lane_width_pct', 'BEV lane width % (0=auto)', 0, 100),
         ]):
             cell = tk.Frame(self._settings, bg=NUT)
