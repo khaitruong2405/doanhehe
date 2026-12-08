@@ -56,6 +56,8 @@ static uint32_t s_lane_sequence;
 static uint32_t s_lane_received_ms;
 /* Manual control independent watchdog variables */
 static bool s_manual_driving = false;
+/* HOLD is a user-started forward lease; a KEEP never starts a stopped session. */
+static int64_t s_manual_hold_session = 0;
 static uint32_t s_manual_cmd_received_ms = 0;
 /* Browser commands can arrive on different HTTP sockets out of order.  Keep
  * only the newest client command so an old drive request can never revive a
@@ -110,7 +112,7 @@ void gateway_drive_mode_changed(bool manual) {
         if (!manual) { ++s_auto_epoch; s_auto_entered_ms=(uint32_t)(esp_timer_get_time()/1000ULL); }
         s_test_session=0; s_test_seen_active=false;
         s_lane_enabled=false; s_lane_left=0; s_lane_right=0;
-        s_lane_received_ms=0; s_manual_driving=false; s_auto_has_command=false;
+        s_lane_received_ms=0; s_manual_driving=false; s_manual_hold_session=0; s_auto_has_command=false;
         s_assist_forward_active=false; s_assist_blocked=false;
         g_last_cmd_valid=true;
         g_last_manual_left=0;g_last_manual_right=0;
@@ -189,7 +191,10 @@ void gateway_manual_watchdog_check(void) {
         (s_assist_blocked || !s_assist_enabled || !s_assist_valid ||
          !assist_snapshot.ecu_online || !gateway_web_lka_generation(s_assist_generation) ||
          (uint32_t)(now - s_assist_trim_ms) > 500U);
-    if (s_manual_driving && (assist_expired || (uint32_t)(now - s_manual_cmd_received_ms) > 500U)) {
+    bool hold_fault = s_manual_hold_session != 0 &&
+        (!assist_snapshot.ecu_online || (assist_snapshot.brake_valid && assist_snapshot.brake_active));
+    if (s_manual_driving && (assist_expired || hold_fault || (uint32_t)(now - s_manual_cmd_received_ms) > 500U)) {
+        s_manual_hold_session = 0;
         s_manual_driving = false;
         if (s_assist_forward_active) s_assist_blocked = true;
         s_assist_forward_active = false;
@@ -199,7 +204,7 @@ void gateway_manual_watchdog_check(void) {
         g_human_cmd = 0.0f;
         g_last_manual_left = 0;
         g_last_manual_right = 0;
-        strncpy(s_control_source, assist_expired ? "ASSIST_STOP" : "MANUAL_WATCHDOG_STOP", sizeof(s_control_source) - 1);
+        strncpy(s_control_source, assist_expired ? "ASSIST_STOP" : hold_fault ? "HOLD_FAULT_STOP" : "MANUAL_WATCHDOG_STOP", sizeof(s_control_source) - 1);
         trigger_stop = true;
     }
     portEXIT_CRITICAL(&state_lock);
@@ -394,6 +399,11 @@ static esp_err_t car_control_handler(httpd_req_t *req) {
     cJSON *j_trim = cJSON_GetObjectItem(json, "trim");
     cJSON *j_steer = cJSON_GetObjectItem(json, "steer");
     cJSON *j_id = cJSON_GetObjectItem(json, "id");
+    cJSON *j_hold_start = cJSON_GetObjectItemCaseSensitive(json, "hold_start");
+    cJSON *j_hold_keep = cJSON_GetObjectItemCaseSensitive(json, "hold_keep");
+    bool hold_start = cJSON_IsTrue(j_hold_start);
+    bool hold_keep = j_hold_keep != NULL;
+    double hold_token = cJSON_IsNumber(j_hold_keep) ? j_hold_keep->valuedouble : 0.0;
 
     bool explicit_stop=cJSON_IsNumber(j_stop) && j_stop->valueint==1;
     bool valid_id=cJSON_IsNumber(j_id) && isfinite(j_id->valuedouble) &&
@@ -440,6 +450,32 @@ static esp_err_t car_control_handler(httpd_req_t *req) {
 
     cJSON_Delete(json);
 
+    if (!explicit_stop && (hold_start || hold_keep)) {
+        if ((hold_start && hold_keep) || mode != 0 || dir != 1 || speed <= 0 ||
+            fabsf(steer_req) >= 0.01f) {
+            return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid HOLD command");
+        }
+        gateway_snapshot_t hold_snapshot;
+        gateway_state_snapshot(&hold_snapshot);
+        uint32_t hold_now = (uint32_t)(esp_timer_get_time()/1000ULL);
+        portENTER_CRITICAL(&state_lock);
+        bool safe = s_mode_manual && hold_snapshot.ecu_online &&
+            !(hold_snapshot.brake_valid && hold_snapshot.brake_active);
+        bool allowed = safe && (hold_start ?
+            (!s_manual_driving && !s_manual_hold_session && !s_assist_blocked) :
+            (s_manual_hold_session != 0 && hold_token == (double)s_manual_hold_session &&
+             s_manual_driving && hold_now - s_manual_cmd_received_ms <= 500U &&
+             !s_assist_blocked &&
+             (!s_assist_forward_active || (s_assist_enabled && s_assist_valid &&
+                 hold_now - s_assist_trim_ms <= 500U &&
+                 gateway_web_lka_generation(s_assist_generation)))));
+        portEXIT_CRITICAL(&state_lock);
+        if (!allowed) {
+            httpd_resp_set_type(req, "application/json");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"reason\":\"HOLD_NOT_ACTIVE_OR_BLOCKED\"}");
+        }
+    }
+
     if (steer_req < -1.0f) steer_req = -1.0f;
     if (steer_req > 1.0f) steer_req = 1.0f;
     if (speed < 0) speed = 0;
@@ -461,6 +497,7 @@ static esp_err_t car_control_handler(httpd_req_t *req) {
         gateway_uart_send("MODE:MANUAL\nSTOP\n");
         portENTER_CRITICAL(&state_lock);
         s_manual_driving = false;
+        s_manual_hold_session = 0;
         s_assist_forward_active = false;
         s_assist_blocked = false;
         g_steering_requested = 0.0f;
@@ -610,6 +647,16 @@ static esp_err_t car_control_handler(httpd_req_t *req) {
         if (steer_eff > 1.0f) steer_eff = 1.0f;
 
         portENTER_CRITICAL(&state_lock);
+        /* Revalidate KEEP after the mixer; watchdog may have expired meanwhile. */
+        if (hold_keep && (s_manual_hold_session == 0 ||
+            hold_token != (double)s_manual_hold_session || !s_manual_driving ||
+            (uint32_t)(esp_timer_get_time()/1000ULL) - s_manual_cmd_received_ms > 500U)) {
+            portEXIT_CRITICAL(&state_lock);
+            httpd_resp_set_type(req, "application/json");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"reason\":\"HOLD_EXPIRED\"}");
+        }
+        s_manual_hold_session = assist_stop ? 0 : hold_start ? command_id :
+                                hold_keep ? s_manual_hold_session : 0;
         s_manual_driving = !assist_stop;
         s_manual_cmd_received_ms = (uint32_t)(esp_timer_get_time() / 1000ULL);
         g_steering_requested = steer_req;
@@ -632,8 +679,23 @@ static esp_err_t car_control_handler(httpd_req_t *req) {
             return httpd_resp_sendstr(req, "{\"ok\":true,\"assist_blocked\":true}");
         }
         snprintf(cmd, sizeof(cmd), "M:%d,%d\n", left, right);
-        gateway_uart_send(cmd);
+        if (gateway_uart_send(cmd) != (int)strlen(cmd) && (hold_start || hold_keep)) {
+            portENTER_CRITICAL(&state_lock);
+            s_manual_hold_session = 0;
+            s_manual_driving = false;
+            portEXIT_CRITICAL(&state_lock);
+            gateway_uart_send("STOP\n");
+            httpd_resp_set_type(req, "application/json");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"reason\":\"HOLD_UART_FAILED\"}");
+        }
         ESP_LOGI(TAG, "HTTP Manual -> %s (steer_req=%.2f, eff=%.2f)", cmd, steer_req, steer_eff);
+        if (hold_start || hold_keep) {
+            char response[96];
+            snprintf(response, sizeof(response), "{\"ok\":true,\"hold_session\":%lld}",
+                     (long long)(hold_start ? command_id : (int64_t)hold_token));
+            httpd_resp_set_type(req, "application/json");
+            return httpd_resp_sendstr(req, response);
+        }
     }
 
     httpd_resp_set_type(req, "application/json");
