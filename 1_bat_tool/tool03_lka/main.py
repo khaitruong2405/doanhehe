@@ -119,47 +119,70 @@ def boundary_candidates(mask):
 
 
 def select_lane(mask, tracker=None, width_pct=0):
-    """Two independent traces, or short one-side inference from a recent pair."""
+    """Track observed boundaries; never update learned width from inferred sides."""
     h,w=mask.shape
     candidates=boundary_candidates(mask)
     center=(w-1)/2
     now=time.monotonic()
     previous=tracker.get("pair") if tracker is not None else None
-    if previous and now-tracker["stamp"] > .50:
+    if previous and now-tracker.get("stamp",0)>.50:
         previous=None
     pairs=[]
     for left in candidates:
         for right in candidates:
             widths=[right[i]-left[i] for i in (0,1)]
-            if min(widths)<.12*w or max(widths)>1.05*w:
-                continue
-            if max(widths)>2.5*min(widths):
+            if min(widths)<.12*w or max(widths)>1.05*w or max(widths)>2.5*min(widths):
                 continue
             if previous:
                 score=sum(abs(left[i]-previous[0][i])+abs(right[i]-previous[1][i]) for i in (0,1))
+                if score>.65*w:
+                    continue
             else:
-                if not left[0] < center < right[0]:
+                if not left[0]<center<right[0]:
                     continue
                 score=abs((left[0]+right[0])/2-center)+.25*abs(widths[0]-widths[1])
             pairs.append((score,left,right))
     if pairs:
         _,left,right=min(pairs)
         if tracker is not None:
-            tracker.update(pair=(left,right),stamp=now)
+            widths=tuple(right[i]-left[i] for i in (0,1))
+            samples=tracker.setdefault("width_samples",deque(maxlen=15))
+            if samples and now-tracker.get("full_stamp",0)>.50:
+                samples.clear()
+            if samples:
+                median=np.median(np.asarray(samples),axis=0)
+                if any(abs(widths[i]-median[i])>.25*median[i] for i in (0,1)):
+                    samples.clear()
+            samples.append(widths)
+            tracker.update(pair=(left,right),stamp=now,full_stamp=now)
         state="FULL"
-    elif previous and 10<=width_pct<=100 and candidates:
-        width=w*width_pct/100
+    elif previous and candidates and now-tracker.get("full_stamp",0)<=3.0:
+        samples=tracker.get("width_samples",())
+        if 10<=width_pct<=100:
+            widths=(w*width_pct/100,)*2
+        elif len(samples)>=3:
+            widths=tuple(np.median(np.asarray(samples),axis=0))
+        else:
+            return None,"LOST"
         matches=sorted((sum(abs(c[i]-old[i]) for i in (0,1)),side,c)
                        for c in candidates for side,old in enumerate(previous))
         dist,side,trace=matches[0]
         if dist>.20*w or (len(matches)>1 and matches[1][0]-dist<.06*w):
             return None,"LOST"
-        left,right=(trace,tuple(x+width for x in trace)) if side==0 else (tuple(x-width for x in trace),trace)
+        left,right=(trace,tuple(x+widths[i] for i,x in enumerate(trace))) if side==0 else (tuple(x-widths[i] for i,x in enumerate(trace)),trace)
+        if not all(-.15*w <= (left[i]+right[i])/2 <= 1.15*w for i in (0,1)):
+            return None,"LOST"
+        tracker.update(pair=(left,right),stamp=now)
         state="LEFT_ONLY" if side==0 else "RIGHT_ONLY"
     else:
         return None,"LOST"
     pair=tuple(((left[i]+right[i])/2, (.845 if i==0 else .50)*h, right[i]-left[i]) for i in (0,1))
     return pair,state
+
+
+def steering_error(curve, offset_px):
+    """Pixel-domain lookahead error; existing trim sign convention retained."""
+    return float(curve)+.5*float(offset_px)
 
 
 def paired_lane_centers(mask):
@@ -231,7 +254,7 @@ def process_lka_lane(frame_bgr, cfg, history, tracker=None):
 
     dt_ms = (time.perf_counter_ns() - t0) / 1e6
     mask_bgr = cv2.cvtColor(mask, cv2.COLOR_GRAY2BGR)
-    return orig_vis, mask_bgr, res_vis, {"valid": valid, "lane_state": lane_state, "curve": curve, "raw_curve": raw_curve, "offset_px": offset_px, "samples": len(history), "window": n, "ms": dt_ms}
+    return orig_vis, mask_bgr, res_vis, {"valid": valid, "lane_state": lane_state, "curve": curve, "raw_curve": raw_curve, "offset_px": offset_px, "width_pct": (100*pair[0][2]/w if valid else None), "samples": len(history), "window": n, "ms": dt_ms}
 
 
 class LKAWindow(tk.Tk):
@@ -270,6 +293,8 @@ class LKAWindow(tk.Tk):
         self._pwm_rtt_ms = None
         self._pwm_age_ms = None
         self._pwm_reason = 'WAIT_STATUS'
+        self._pwm_command = None
+        self._post_rtt_ms = None
         self._assist_wake = threading.Event()
         self._last_stamp = None
 
@@ -348,7 +373,7 @@ class LKAWindow(tk.Tk):
             ('white_thr', 'Ngưỡng trắng', 80, 240), ('avg_frames', 'Average Frames', 1, 20),
             ('gain', 'Gain (Kp)', 0, 1), ('deadband', 'Deadband (px)', 0, 30),
             ('max_trim', 'Max Trim (PWM %)', 0, 15),
-            ('lane_width_pct', 'BEV lane width % (0=off)', 0, 100),
+            ('lane_width_pct', 'BEV lane width % (0=auto)', 0, 100),
         ]):
             cell = tk.Frame(self._settings, bg=NUT)
             cell.grid(row=i//3, column=i%3, sticky='ew', padx=4)
@@ -619,6 +644,7 @@ class LKAWindow(tk.Tk):
         smooth_at = time.monotonic()
         smooth_host = None
         while True:
+            cycle_at = time.monotonic()
             closing = self._stop.is_set()
             with self._lock:
                 enabled = self._assist_requested and not closing
@@ -631,6 +657,7 @@ class LKAWindow(tk.Tk):
                     with self._lock:
                         if self._cyd_host == host:
                             self._pwm_sample = applied_pwm(telemetry)
+                            self._pwm_command = (telemetry.get('manual_left'), telemetry.get('manual_right'), telemetry.get('command_age_ms'), telemetry.get('command_id'))
                             self._pwm_request_at = request_at
                             self._pwm_rtt_ms = (time.monotonic()-request_at)*1000
                             reported_age = telemetry.get('applied_age_ms')
@@ -655,7 +682,7 @@ class LKAWindow(tk.Tk):
                         age = time.monotonic() - latest[6]
                         valid = bool(info["valid"] and 0 <= age <= .30 and np.isfinite(info["curve"]))
                         if valid:
-                            target = calculate_trim(info["curve"], tuning)
+                            target = calculate_trim(steering_error(info["curve"], info["offset_px"]), tuning)
                             now = time.monotonic()
                             if smooth_host != host:
                                 smooth = 0.0
@@ -667,11 +694,13 @@ class LKAWindow(tk.Tk):
                             trim = int(round(smooth))
                     if not valid:
                         smooth, smooth_at, smooth_host = 0.0, time.monotonic(), None
+                    post_at = time.monotonic()
                     reply = self._post_assist(host, enabled, valid, trim, generation=generation)
                     last_off_host = None if enabled else host
                     with self._lock:
                         if self._assist_requested == enabled and self._cyd_host == host:
                             self._assist_reply = reply
+                            self._post_rtt_ms = (time.monotonic()-post_at)*1000
                             self._assist_error = ""
                             self._assist_reply_at = time.monotonic()
             except Exception as exc:
@@ -696,7 +725,7 @@ class LKAWindow(tk.Tk):
                         pass
             if closing:
                 break
-            self._assist_wake.wait(.15 if enabled else .5)
+            self._assist_wake.wait(max(.025, (.15 if enabled else .5)-(time.monotonic()-cycle_at)))
             self._assist_wake.clear()
 
     def _worker(self):
@@ -753,6 +782,8 @@ class LKAWindow(tk.Tk):
             pwm_age = self._pwm_age_ms
             pwm_rtt = self._pwm_rtt_ms
             pwm_reason = self._pwm_reason
+            pwm_command = self._pwm_command
+            post_rtt = self._post_rtt_ms
         if reply is None or reply_age > 0.55:
             if not enabled and reply is not None and reply.get("enabled") is False:
                 status = "Assist OFF | CYD OFF acknowledged"
@@ -776,14 +807,22 @@ class LKAWindow(tk.Tk):
         else:
             pwm_text = "STM32 PWM: " + (pwm_reason if pwm_sample is None else "STATUS_STALE")
         if pwm_rtt is not None:
-            pwm_text += f" | GET RTT={pwm_rtt:.0f}ms"
+            pwm_text += f" | GET={pwm_rtt:.0f}ms"
+        if post_rtt is not None:
+            pwm_text += f" POST={post_rtt:.0f}ms"
+        if pwm_sample is not None and pwm_elapsed<=.50 and pwm_command is not None:
+            l,r,cmd_age,cid = pwm_command
+            pwm_text += f" | Same GET CMD={l},{r}"
+            if type(cmd_age) is int:
+                pwm_text += f" age={cmd_age}ms ID={cid}"
         self.lbl_assist.configure(text=status + " | " + pwm_text)
         if latest is not None:
             fid, fps, o, m, r, info, stamp = latest
             age = time.monotonic() - stamp
             if info["valid"] and 0 <= age <= 0.30:
                 curve_text = (f"{info['lane_state']} | Raw={info['raw_curve']:+.1f} | Avg={info['curve']:+.1f} "
-                              f"({info['samples']}/{info['window']}) | Center offset={info['offset_px']:+.1f}px")
+                              f"({info['samples']}/{info['window']}) | Offset={info['offset_px']:+.1f}px | "
+                              f"Err={steering_error(info['curve'],info['offset_px']):+.1f} | W={info['width_pct']:.0f}%")
             else:
                 curve_text = "NO_LANE" if not info["valid"] else "STALE FRAME"
             self.lbl_status.configure(text=f"ID={fid} | FPS={fps:.1f} | {info['ms']:.1f}ms | "

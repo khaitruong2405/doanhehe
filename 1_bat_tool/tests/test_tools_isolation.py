@@ -194,3 +194,32 @@ class TestLKAIndependentTracking(unittest.TestCase):
         self.assertAlmostEqual(slew_trim(0,15,.15,15),1.8)
         self.assertAlmostEqual(slew_trim(8,-15,.15,15),6.2)
         self.assertEqual(slew_trim(8,15,.15,5),5)
+
+
+class TestLKAAutoWidthAndOffset(unittest.TestCase):
+    def test_auto_width_and_continuous_single_side(self):
+        from tool03_lka.main import select_lane
+        from unittest.mock import patch
+        mask=np.zeros((240,320),np.uint8)
+        mask[:,50:60]=255
+        mask[:,250:260]=255
+        tracker={}
+        with patch("tool03_lka.main.time.monotonic",return_value=10.0):
+            for _ in range(3):
+                self.assertEqual(select_lane(mask,tracker,0)[1],"FULL")
+        mask[:,250:260]=0
+        for now in (10.4,10.8,11.2,11.6,12.0):
+            with patch("tool03_lka.main.time.monotonic",return_value=now):
+                pair,state=select_lane(mask,tracker,0)
+                self.assertEqual(state,"LEFT_ONLY")
+                self.assertAlmostEqual(pair[0][0],154.5)
+        self.assertEqual(tracker["full_stamp"],10.0)
+        with patch("tool03_lka.main.time.monotonic",return_value=13.1):
+            self.assertEqual(select_lane(mask,tracker,0)[1],"LOST")
+
+    def test_offset_correction(self):
+        from tool03_lka.main import steering_error, calculate_trim
+        self.assertEqual(steering_error(0,18),9)
+        self.assertGreater(calculate_trim(steering_error(0,18),{}),0)
+        self.assertLess(calculate_trim(steering_error(0,-18),{}),0)
+        self.assertEqual(steering_error(0,0),0)
