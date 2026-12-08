@@ -1,7 +1,7 @@
 name: ADAS Tools Python Tests
 on:
   push:
-    branches: ['refactor/ldw-fcw-lka-20261207']
+    branches: ['main', 'refactor/ldw-fcw-lka-20261207']
   workflow_dispatch:
 permissions:
   contents: read

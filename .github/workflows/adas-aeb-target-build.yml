@@ -1,7 +1,7 @@
 name: ADAS AEB target firmware build
 on:
   push:
-    branches: ['adas/ttc-safety-20261207', 'refactor/ldw-fcw-lka-20261207']
+    branches: ['main', 'adas/ttc-safety-20261207', 'refactor/ldw-fcw-lka-20261207']
     paths:
       - 'firmware/ADAS/**'
       - 'firmware/ESP32_CYD/**'

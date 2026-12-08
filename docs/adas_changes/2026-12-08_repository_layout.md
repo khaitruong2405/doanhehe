@@ -1,0 +1,3 @@
+# Chuẩn hóa repository — 08/12/2026
+
+Đồng bộ main bằng fast-forward từ fbbd311 qua baseline 9b053df (55 commit) và commit tổ chức thư mục. Sao lưu main cũ và baseline đã test. Chuyển năm cây lịch sử ABE, FCW, LKA_HTTP_KEEPALIVE_V3, adas_4_cong_tac, tach_yolo vào saoluu/legacy_root_20261208, không đổi blob. Giữ nguyên 1_bat_tool, firmware, data_chay, mang_chung, lka, lwd. Thêm README và CI cho main. Kiểm tra phụ thuộc trực tiếp các launcher và module chính; chưa hoàn tất kiểm tra mọi module lịch sử, không tuyên bố toàn bộ cây đã được rà soát. Không thay thuật toán hoặc firmware, không flash. Người dùng xác nhận lần test LKA thành công, chưa có log đo để nghiệm thu toàn hệ thống.
