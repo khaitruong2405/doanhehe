@@ -278,7 +278,7 @@ class LKAWindow(tk.Tk):
         self._camera_retry = threading.Event()
         self._latest = None
         self._metric_raw = None
-        self._metric_path = Path(__file__).resolve().parents[1] / 'cau_hinh' / 'cau_hinh_bev_cm.json'
+        self._metric_path = Path(__file__).resolve().parents[2] / 'mang_chung' / 'cau_hinh' / 'cau_hinh_bev_cm.json'
         self._metric_window = None
         self._curve_history = deque(maxlen=20)
         self._lane_tracker = {}

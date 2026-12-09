@@ -27,7 +27,7 @@ from .screen import gallery_paths, load_points, load_aspect, save_points, rectif
 from .screen_dialog import ScreenDialog
 
 
-MODEL_PATH = Path(__file__).resolve().parents[1] / "hieu_chinh_va_day_lai/yolo/Model/autonomous_vehicle.pt"
+MODEL_PATH = Path(__file__).resolve().parent / "model/yolo26n.pt"
 DEFAULTS = {
     "cyd_host": "192.168.1.196",
     "conf_thr": 0.45,
@@ -75,6 +75,9 @@ class FCWWindow(tk.Tk):
         self._stop = False
         self._mode = tk.StringVar(value="real")
         self._video_path = ""
+        self._video_paused = False
+        self._video_total = 0
+        self._video_seeking = False
         self._gallery = []
         self._gallery_index = 0
         self._screen_original = None
@@ -177,6 +180,20 @@ class FCWWindow(tk.Tk):
             self._local_buttons[key]=c
         self.bind("<Left>",lambda e:self._step_image(-1))
         self.bind("<Right>",lambda e:self._step_image(1))
+        self._video_bar = tk.Frame(self, bg="#252525", height=32)
+        self._play_btn = tk.Button(
+            self._video_bar, text="⏸ Tạm dừng", command=self._toggle_video_pause,
+            bg="#303030", fg="white", relief="flat", padx=10, cursor="hand2"
+        )
+        self._play_btn.pack(side="left", padx=(6, 4), pady=3)
+        self._video_scale = tk.Scale(
+            self._video_bar, from_=0, to=100, orient="horizontal", showvalue=False,
+            bg="#252525", fg="white", troughcolor="#404040", highlightthickness=0,
+            command=self._on_video_seek
+        )
+        self._video_scale.pack(side="left", fill="x", expand=True, padx=6)
+        self._video_lbl = tk.Label(self._video_bar, text="0 / 0", bg="#252525", fg="#cccccc", width=14)
+        self._video_lbl.pack(side="right", padx=(4, 8))
         self._canvas=tk.Canvas(self,bg="#111111",highlightthickness=0)
         self._canvas.pack(fill="both",expand=True,padx=6,pady=4)
         self._image_item=self._canvas.create_image(0,0,anchor="nw")
@@ -366,11 +383,46 @@ class FCWWindow(tk.Tk):
         m = self._mode.get()
         self._last_real = m == 'real'
         if m == "video":
+            self._video_bar.pack(fill="x", padx=6, pady=(0, 2), before=self._canvas)
+            self._video_paused = False
+            self._play_btn.configure(text="⏸ Tạm dừng")
             if self._video_path:
                 self._cap = cv2.VideoCapture(self._video_path)
-        elif m in ("real","screen_cam"):
-            self._cam = Camera()
-            self._cam.start()
+                self._video_total = int(self._cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+                self._video_scale.configure(to=max(1, self._video_total - 1))
+                self._video_scale.set(0)
+                self._video_lbl.configure(text=f"0 / {self._video_total}")
+        else:
+            self._video_bar.pack_forget()
+            if m in ("real","screen_cam"):
+                self._cam = Camera()
+                self._cam.start()
+
+    def _toggle_video_pause(self):
+        if self._mode.get() != "video":
+            return
+        self._video_paused = not self._video_paused
+        self._play_btn.configure(text="▶ Phát" if self._video_paused else "⏸ Tạm dừng")
+
+    def _on_video_seek(self, val):
+        if self._mode.get() != "video" or self._cap is None or self._video_seeking:
+            return
+        idx = int(float(val))
+        self._video_seeking = True
+        try:
+            self._cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
+            ok, frame = self._cap.read()
+            if ok:
+                fps = self._cap.get(cv2.CAP_PROP_FPS) or 25
+                rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                self._raw = rgb
+                self._cam_fps = fps
+                self._last_input_at = time.monotonic()
+                self._worker.submit(self._epoch, rgb)
+                self._redraw()
+            self._video_lbl.configure(text=f"{idx} / {self._video_total}")
+        finally:
+            self._video_seeking = False
 
     def _fetch_stm32_dist_cm(self) -> float | None:
         try:
@@ -403,14 +455,22 @@ class FCWWindow(tk.Tk):
         now=time.monotonic()
         mode=self._mode.get()
         sample=None
-        if mode=="video" and self._cap is not None and now>=self._next_video:
+        if mode=="video" and self._cap is not None and not self._video_paused and not self._video_seeking and now>=self._next_video:
             fps=self._cap.get(cv2.CAP_PROP_FPS)
             self._next_video=now+1/max(1,min(120,fps if fps>0 else 25))
             ok,frame=self._cap.read()
             if not ok:
                 self._cap.set(cv2.CAP_PROP_POS_FRAMES,0)
                 ok,frame=self._cap.read()
-            if ok:sample=(cv2.cvtColor(frame,cv2.COLOR_BGR2RGB),fps,now)
+            if ok:
+                sample=(cv2.cvtColor(frame,cv2.COLOR_BGR2RGB),fps,now)
+                pos = int(self._cap.get(cv2.CAP_PROP_POS_FRAMES) or 0)
+                self._video_seeking = True
+                try:
+                    self._video_scale.set(pos)
+                    self._video_lbl.configure(text=f"{pos} / {self._video_total}")
+                finally:
+                    self._video_seeking = False
         elif self._cam is not None:
             from queue import Empty
             while True:
