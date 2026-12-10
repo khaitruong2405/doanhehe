@@ -1,58 +1,63 @@
-# Đồ án ADAS
+# Hệ thống hỗ trợ lái xe ADAS
 
-Hệ thống gồm ba Tool trên laptop và ba firmware: STM32 ADAS, ESP32-CYD, ESP32-S3 + OV2640.
+**Đề tài:** Thiết kế hệ thống hỗ trợ lái xe ADAS ứng dụng cảm biến và trí tuệ nhân tạo (AI) trong giám sát và cảnh báo.
 
-## Cấu trúc
+## 1. Giới thiệu
+
+Đề tài xây dựng hệ thống hỗ trợ lái xe trên mô hình xe sa bàn bốn bánh. Hệ thống kết hợp dữ liệu từ camera và cảm biến siêu âm để nhận diện làn đường, phát hiện vật cản, cảnh báo nguy hiểm và hỗ trợ điều khiển xe.
+
+Phần mềm trên máy tính sử dụng OpenCV để xử lý làn đường và YOLO để nhận diện đối tượng. Các vi điều khiển đảm nhiệm thu thập dữ liệu, truyền thông, hiển thị và điều khiển động cơ.
+
+## 2. Các chức năng chính
+
+| Chức năng | Nội dung |
+| --- | --- |
+| **LDW – Cảnh báo lệch làn đường** | Nhận diện biên làn đường và cảnh báo khi xe lệch khỏi vùng làn quan sát. |
+| **FCW – Cảnh báo va chạm phía trước** | Kết hợp kết quả nhận diện đối tượng với dữ liệu khoảng cách để cảnh báo nguy cơ va chạm. |
+| **LKA – Hỗ trợ giữ làn đường** | Xác định sai lệch tâm làn và tính toán giá trị bù lái cho xe mô hình. |
+| **AEB – Phanh khẩn cấp tự động** | Thực hiện bảo vệ cục bộ trên STM32, dừng xe mô hình khi điều kiện phanh khẩn cấp được kích hoạt. |
+
+## 3. Thành phần hệ thống
+
+| Thành phần | Vai trò |
+| --- | --- |
+| **STM32F103C8T6** | Đọc cảm biến siêu âm, xử lý AEB, điều khiển động cơ và đèn tín hiệu. |
+| **ESP32-CYD** | Hiển thị trạng thái, cung cấp giao diện Web điều khiển và kết nối máy tính với STM32 qua UART. |
+| **ESP32-S3 N16R8 + OV2640** | Thu nhận và truyền hình ảnh qua Wi-Fi tới máy tính. |
+| **Máy tính Windows** | Chạy các công cụ LDW, FCW, LKA và xử lý hình ảnh bằng OpenCV, YOLO. |
+
+Mô hình sử dụng ba cảm biến siêu âm phía trước và mạch L298N điều khiển các nhóm động cơ DC. Máy tính trao đổi dữ liệu với các khối ESP32 qua Wi-Fi; ESP32-CYD giao tiếp với STM32 qua UART.
+
+## 4. Cấu trúc mã nguồn
 
 ```text
 chat_lol/
-├── 1_bat_tool/   # Mở Wi-Fi, Audio, LDW, FCW, LKA
-├── ung_dung/     # LDW/, FCW/, LKA/
-├── mang_chung/   # Package dùng chung, cấu hình kết nối và tests
-├── firmware/    # ADAS/, ESP32_CYD/, ESP_S3_CAMERA/
-├── data_chay/    # Cấu hình vận hành, số đo, video, ảnh và dữ liệu tạm
-├── tai_lieu/     # Hướng dẫn và kết quả kiểm thử
-└── luu_tru/      # Bản nguồn rời, script một lần và sao lưu flash
+├── 1_bat_tool/   # Các file khởi chạy chương trình
+├── ung_dung/    # Ba công cụ LDW, FCW và LKA
+├── mang_chung/  # Các module và cấu hình dùng chung
+├── firmware/    # Mã nguồn STM32, ESP32-CYD và ESP32-S3
+├── data_chay/   # Dữ liệu hiệu chỉnh và kết quả thực nghiệm
+├── tai_lieu/    # Hướng dẫn và tài liệu kiểm thử
+└── luu_tru/     # Mã nguồn cũ và dữ liệu lưu trữ
 ```
 
-## Chạy trên Windows
+## 5. Sử dụng phần mềm
 
-1. Mở `1_bat_tool/00_WIFI.bat` để cấu hình/kiểm tra kết nối hiện có.
-2. Chạy một trong `01_LDW.bat`, `02_FCW.bat`, `03_LKA.bat`. Launcher giữ khóa để chỉ một Tool hoạt động.
-3. `00_AUDIO.bat` nhận địa chỉ CYD làm tham số hoặc hỏi khi khởi chạy.
+1. Cấp nguồn cho mô hình và kết nối các thiết bị vào cùng mạng Wi-Fi.
+2. Mở `1_bat_tool/00_WIFI.bat` để kiểm tra, thiết lập kết nối.
+3. Mở một trong các công cụ:
+   - `01_LDW.bat`: cảnh báo lệch làn đường.
+   - `02_FCW.bat`: cảnh báo va chạm phía trước.
+   - `03_LKA.bat`: hỗ trợ giữ làn đường.
+4. Kiểm tra hình ảnh camera và thông số hiệu chỉnh trước khi thử nghiệm trên sa bàn. Đóng công cụ đang chạy trước khi chuyển sang công cụ khác.
 
-Các BAT dùng chung `_python.bat`: ưu tiên `ADAS_PYTHON`, sau đó `.venv`, Python 3.11 qua `py`, cuối cùng `python` trên PATH. Không tự cài Python hoặc tải dependency. Máy kiểm thử hiện dùng Python 3.14; Python 3.11 chưa được đăng ký với launcher.
+Công cụ `00_AUDIO.bat` hỗ trợ phát cảnh báo âm thanh trên máy tính. Chức năng AEB được thực thi trực tiếp trên STM32.
 
-Dependency của Tool: `numpy`, `opencv-python`, `Pillow`, `psutil`; FCW cần thêm `torch`, `ultralytics`. Dùng phiên bản tương thích với Python/máy hiện có; kết quả kiểm thử xem [báo cáo sắp xếp](tai_lieu/kiem_thu/SAP_XEP_THU_MUC.md).
+Các hướng dẫn và kết quả kiểm thử được lưu trong thư mục [tai_lieu](tai_lieu/).
 
-## Cấu hình và dữ liệu
+## 6. Thông tin đồ án
 
-- `mang_chung/config/`: cấu hình kết nối; `private/`, `*.local.json` và Wi-Fi bootstrap không commit.
-- `mang_chung/cau_hinh/`: bản cấu hình chung được giữ nguyên.
-- `data_chay/cau_hinh/LDW/`: ROI đã dùng bởi giao diện Tool 1. Không tự lấy BEV của Tool 3 thay cho BEV còn thiếu.
-- `data_chay/cau_hinh/LKA/`: bản hiệu chỉnh BEV/mask của Tool 3, giữ nội dung trước sắp xếp.
-- `data_chay/cau_hinh/`: Murtaza, phối cảnh FCW và cấu hình thử nghiệm.
-- `data_chay/ket_qua/<TOOL>/`: CSV đo hiệu năng; `logs/` cho log chung.
-- `data_chay/du_lieu_kiem_thu/`: bằng chứng thực nghiệm. `quan_sat_cu/` là dữ liệu trước đây nằm trong mã dùng chung.
-- `data_chay/tam/`: khóa tiến trình và camera cache, không commit.
-
-Đường dẫn được định nghĩa tại `mang_chung/adas_core/paths.py`, độc lập với thư mục làm việc. Giữ tên package `adas_core`, `hieu_chinh_va_day_lai`, `tool02_lo_trinh` trong đợt sắp xếp này để tránh đổi hàng loạt import và thuật toán. Chỉ ba module trong `ung_dung/` là điểm mở Tool chính thức.
-
-## Kiểm thử và build
-
-```powershell
-.\1_bat_tool\_python.bat -B -m unittest discover -s mang_chung/tests -v
-.\firmware\ESP_S3_CAMERA\scripts\idf.ps1 -Action build
-.\firmware\ESP32_CYD\scripts\idf.ps1 -Action build
-python firmware/ADAS/tests/aeb_host_20261207/build_stm32.py --ttc 0
-```
-
-Build không nạp thiết bị. Giữ `firmware/ADAS/Debug/objects.list`: script build STM32 hiện dùng danh sách này. Giữ `.tools` của camera vì CYD cũng dùng môi trường đó. Các thư mục build đang dùng là `build_dynamic_profile` (camera), `build_watchdog_fix` (CYD).
-
-Xem [hướng dẫn đường dẫn](tai_lieu/huong_dan/DUONG_DAN.md) và [báo cáo kiểm thử](tai_lieu/kiem_thu/SAP_XEP_THU_MUC.md).
-
-## Vị trí sao lưu
-
-- Snapshot trước sắp xếp: `luu_tru/sao_luu_ma/truoc_sap_xep_20261210_151616`.
-- Năm build cũ: `luu_tru/build_cu`; xem [mục lục](luu_tru/build_cu/README.md).
-- Bản lưu đã chuyển từ C về D và đối chiếu checksum. Không thay đổi vị trí build hiện tại trong `firmware`.
+- **Đơn vị:** Học viện Công nghệ Bưu chính Viễn thông – Cơ sở tại TP. Hồ Chí Minh, Khoa Viễn thông II.
+- **Ngành:** Kỹ thuật Điện tử Viễn thông.
+- **Sinh viên thực hiện:** Vũ Trường Giang, Trương Quang Khải.
+- **Giảng viên hướng dẫn:** TS. Mai Hồng Anh.
