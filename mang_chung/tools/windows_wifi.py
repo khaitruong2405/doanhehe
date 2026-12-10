@@ -2,15 +2,18 @@
 #get_adapter_guid()	Xác định card Wi-Fi vật lý
 #create_profile_xml()	Tạo cấu hình WPA2-AES trong RAM
 #get_status()	Đọc SSID và Wi-Fi Profile hiện tại
-#prepare_profile()	Thêm Profile mới vào Windows
+#prepare_profile()	Tái sử dụng Profile theo SSID, không ghi đè Profile đang kết nối
 #connect_profile()	Yêu cầu Windows chuyển mạng
 #wait_connected()	Chờ kết nối đúng SSID, Profile và IPv4
 ##
 import argparse
 from functools import lru_cache
 import ctypes
+import hashlib
 import json
 import os
+from pathlib import Path
+import re
 import subprocess
 import time
 import uuid
@@ -31,6 +34,7 @@ except ImportError:
 # ==========================================
 
 WLAN_PROFILE_USER = 2
+WLAN_PROFILE_GROUP_POLICY = 1
 
 WLAN_CONNECTION_MODE_PROFILE = 0
 
@@ -88,6 +92,75 @@ class CONNECTION_PARAMETERS(ctypes.Structure):
     ]
 
 
+class PROFILE_LIST_HEADER(ctypes.Structure):
+    _fields_ = [("count", wintypes.DWORD), ("index", wintypes.DWORD)]
+
+
+class PROFILE_INFO(ctypes.Structure):
+    _fields_ = [("name", ctypes.c_wchar * 256), ("flags", wintypes.DWORD)]
+
+
+def managed_profile(name):
+    return bool(re.fullmatch(r"ADAS-[0-9a-f]{16}", name))
+
+
+def profile_metadata(xml):
+    """Read identity/security only. Never expose keyMaterial in status or logs."""
+    root = ET.fromstring(xml)
+    ns = {"w": WLAN_NAMESPACE}
+    value = root.findtext("w:SSIDConfig/w:SSID/w:hex", namespaces=ns)
+    if value is not None:
+        ssid = bytes.fromhex(value)
+    else:
+        ssid = (root.findtext("w:SSIDConfig/w:SSID/w:name", namespaces=ns) or "").encode("utf-8")
+    if not 1 <= len(ssid) <= 32:
+        raise ValueError("Invalid saved profile SSID")
+    auth = "w:MSM/w:security/w:authEncryption/"
+    return {
+        "name": root.findtext("w:name", namespaces=ns),
+        "ssid_hex": ssid.hex(),
+        "security": (
+            root.findtext(auth + "w:authentication", namespaces=ns),
+            root.findtext(auth + "w:encryption", namespaces=ns),
+            root.findtext(auth + "w:useOneX", default="false", namespaces=ns),
+            root.findtext("w:connectionType", namespaces=ns),
+        ),
+    }
+
+
+def personal_profile(record):
+    auth, cipher, onex, connection = record["security"]
+    return auth in ("WPA2PSK", "WPA3SAE") and (cipher, onex, connection) == ("AES", "false", "ESS")
+
+
+def choose_profile(records, ssid_hex, active_name):
+    matches = [r for r in records if r["ssid_hex"] == ssid_hex and personal_profile(r)]
+    return min(matches, key=lambda r: (
+        r["name"] != active_name,
+        managed_profile(r["name"]),
+        bool(r["flags"] & WLAN_PROFILE_GROUP_POLICY),
+        r["name"],
+    ), default=None)
+
+
+def duplicate_profile_plan(records, active_name):
+    """Only remove owned ADAS duplicates with an equivalent saved keeper."""
+    groups = {}
+    for record in records:
+        if personal_profile(record):
+            groups.setdefault(record["ssid_hex"], []).append(record)
+    plan = []
+    for ssid_hex, group in groups.items():
+        keeper = choose_profile(group, ssid_hex, active_name)
+        for record in group:
+            if (record["name"] != keeper["name"] and managed_profile(record["name"])
+                    and not record["flags"] & WLAN_PROFILE_GROUP_POLICY):
+                plan.append({"name": record["name"], "keeper": keeper["name"],
+                             "ssid_hex": ssid_hex, "security": record["security"],
+                             "keeper_security": keeper["security"]})
+    return sorted(plan, key=lambda r: r["name"])
+
+
 # ==========================================
 # GET WINDOWS ADAPTER GUID
 # ==========================================
@@ -136,13 +209,13 @@ def get_adapter_guid(interface="Wi-Fi"):
 # CREATE WIFI PROFILE IN MEMORY
 # ==========================================
 
-def create_profile_xml(ssid, password):
+def create_profile_xml(ssid, password, profile_name=None):
 
     validate_wifi(ssid, password)
 
-    profile_name = (
-        "ADAS-" + uuid.uuid4().hex[:16]
-    )
+    profile_name = profile_name or "ADAS-" + hashlib.sha256(ssid.encode("utf-8")).hexdigest()[:16]
+    if not 1 <= len(profile_name) <= 255 or "\x00" in profile_name:
+        raise ValueError("Invalid Wi-Fi profile name")
 
     ET.register_namespace("", WLAN_NAMESPACE)
 
@@ -310,12 +383,22 @@ class WindowsWiFi:
             pointer
         ]
 
+        self.api.WlanGetProfileList.argtypes = [handle, guid_pointer, pointer, ctypes.POINTER(pointer)]
+        self.api.WlanGetProfile.argtypes = [
+            handle, guid_pointer, wintypes.LPCWSTR, pointer,
+            ctypes.POINTER(pointer), dword_pointer, dword_pointer,
+        ]
+        self.api.WlanDeleteProfile.argtypes = [handle, guid_pointer, wintypes.LPCWSTR, pointer]
+
         for name in (
             "WlanOpenHandle",
             "WlanCloseHandle",
             "WlanQueryInterface",
             "WlanSetProfile",
-            "WlanConnect"
+            "WlanConnect",
+            "WlanGetProfileList",
+            "WlanGetProfile",
+            "WlanDeleteProfile"
         ):
 
             getattr(self.api, name).restype = dword
@@ -463,25 +546,107 @@ class WindowsWiFi:
 
 
     # ======================================
-    # INSTALL NEW WIFI PROFILE
+    # REUSE OR INSTALL WIFI PROFILE
     # ======================================
 
-    def prepare_profile(self, ssid, password):
+    def list_profiles(self):
+        data = ctypes.c_void_p()
+        result = self.api.WlanGetProfileList(self.handle, ctypes.byref(self.guid), None, ctypes.byref(data))
+        try:
+            self.check_result(result, "WlanGetProfileList")
+            if not data.value:
+                raise RuntimeError("Empty WLAN profile list response")
+            header = PROFILE_LIST_HEADER.from_address(data.value)
+            if header.count > 4096:
+                raise RuntimeError("Invalid WLAN profile count")
+            records = (PROFILE_INFO * header.count).from_address(data.value + ctypes.sizeof(PROFILE_LIST_HEADER))
+            return [{"name": r.name, "flags": r.flags} for r in records]
+        finally:
+            if data.value:
+                self.api.WlanFreeMemory(data)
 
-        profile_name, xml = create_profile_xml(
-            ssid,
-            password
-        )
+    def get_profile(self, name):
+        # Flags=0 deliberately avoids requesting plaintext keys.
+        data, flags, access = ctypes.c_void_p(), wintypes.DWORD(), wintypes.DWORD()
+        result = self.api.WlanGetProfile(self.handle, ctypes.byref(self.guid), name, None,
+                                         ctypes.byref(data), ctypes.byref(flags), ctypes.byref(access))
+        try:
+            self.check_result(result, "WlanGetProfile")
+            if not data.value:
+                raise RuntimeError("Empty WLAN profile response")
+            return ctypes.wstring_at(data.value)
+        finally:
+            if data.value:
+                self.api.WlanFreeMemory(data)
+
+    def profile_records(self):
+        records = []
+        for entry in self.list_profiles():
+            try:
+                record = profile_metadata(self.get_profile(entry["name"]))
+                if record["name"] == entry["name"]:
+                    records.append({**record, "flags": entry["flags"]})
+            except (RuntimeError, ValueError, ET.ParseError):
+                # Unknown/unreadable profiles are never modified or deleted.
+                continue
+        return records
+
+    def prepare_profile(self, ssid, password):
+        validate_wifi(ssid, password)
+        ssid_hex = ssid.encode("utf-8").hex()
+        status = self.get_status()
+        entries = self.list_profiles()
+        records = self.profile_records()
+        selected = choose_profile(records, ssid_hex, status.get("profile"))
+        if status.get("connected") and status.get("ssid_hex") == ssid_hex:
+            if not selected or selected["name"] != status.get("profile"):
+                raise RuntimeError("Cannot verify current Wi-Fi profile; profile left unchanged")
+            # Keep the live profile and credentials intact, including for rollback.
+            return selected["name"]
+
+        flags, overwrite = WLAN_PROFILE_USER, False
+        if selected:
+            name = selected["name"]
+            current = self.get_status()
+            if current.get("connected") and current.get("profile") == name:
+                if current.get("ssid_hex") != ssid_hex:
+                    raise RuntimeError("Wi-Fi changed while preparing the profile")
+                return name
+            if selected["flags"] & WLAN_PROFILE_GROUP_POLICY:
+                return name  # Windows policy owns its credentials.
+            # Preserve the user's profile settings (e.g. automatic connection).
+            xml = self.get_profile(name)
+            metadata = profile_metadata(xml)
+            if (metadata["name"] != name or metadata["ssid_hex"] != ssid_hex
+                    or metadata["security"] != selected["security"]):
+                raise RuntimeError("Saved Wi-Fi profile changed; no update applied")
+            tree = ET.fromstring(xml)
+            key = tree.find(f"{{{WLAN_NAMESPACE}}}MSM/{{{WLAN_NAMESPACE}}}security/{{{WLAN_NAMESPACE}}}sharedKey")
+            if key is None:
+                raise RuntimeError("Saved Wi-Fi profile has no PSK settings")
+            for field, value in (("keyType", "passPhrase"), ("protected", "false"), ("keyMaterial", password)):
+                element = key.find(f"{{{WLAN_NAMESPACE}}}{field}")
+                if element is None:
+                    element = ET.SubElement(key, f"{{{WLAN_NAMESPACE}}}{field}")
+                element.text = value
+            xml = ET.tostring(tree, encoding="unicode")
+            profile_name, flags, overwrite = name, selected["flags"] & WLAN_PROFILE_USER, True
+        else:
+            if any(r["ssid_hex"] == ssid_hex for r in records):
+                raise RuntimeError("Saved Wi-Fi uses unsupported security; no duplicate profile created")
+            profile_name, xml = create_profile_xml(ssid, password)
+            if any(e["name"] == profile_name for e in entries):
+                raise RuntimeError("Profile name already exists but its identity is not verified")
 
         reason = wintypes.DWORD()
 
         result = self.api.WlanSetProfile(
             self.handle,
             ctypes.byref(self.guid),
-            WLAN_PROFILE_USER,
+            flags,
             xml,
             None,
-            False,
+            overwrite,
             None,
             ctypes.byref(reason)
         )
@@ -494,6 +659,60 @@ class WindowsWiFi:
             )
 
         return profile_name
+
+    def cleanup_duplicate_profiles(self, backup_dir):
+        """Explicit maintenance only: back up first, never connect or touch the live profile."""
+        initial = self.get_status()
+        if not initial.get("connected"):
+            raise RuntimeError("Connect Wi-Fi before cleanup so the active profile can be protected")
+        plan = duplicate_profile_plan(self.profile_records(), initial["profile"])
+        directory = Path(backup_dir)
+        directory.mkdir(parents=True, exist_ok=False)
+        names = sorted({name for item in plan for name in (item["name"], item["keeper"])} | {initial["profile"]})
+        backups = []
+        for index, name in enumerate(names):
+            xml = self.get_profile(name)
+            tree = ET.fromstring(xml)
+            ns = {"w": WLAN_NAMESPACE}
+            key = tree.find("w:MSM/w:security/w:sharedKey", ns)
+            if key is not None and key.findtext("w:protected", namespaces=ns) != "true":
+                raise RuntimeError("Profile backup was not encrypted; cleanup cancelled")
+            payload = xml.encode("utf-8")
+            path = directory / f"profile_{index:03d}.xml"
+            path.write_bytes(payload)
+            checksum = hashlib.sha256(payload).hexdigest()
+            if hashlib.sha256(path.read_bytes()).hexdigest() != checksum:
+                raise RuntimeError("Profile backup verification failed")
+            backups.append({"name": name, "file": path.name, "sha256": checksum})
+        report = {"before": initial, "backups": backups, "planned": plan, "deleted": []}
+        report_path = directory / "cleanup.json"
+        report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+        try:
+            for item in plan:
+                now = self.get_status()
+                if any(now.get(k) != initial.get(k) for k in ("connected", "ssid_hex", "profile")):
+                    raise RuntimeError("Wi-Fi connection changed; remaining cleanup cancelled")
+                if now.get("profile") == item["name"] or not managed_profile(item["name"]):
+                    raise RuntimeError("Refusing to delete the active or unmanaged profile")
+                for name in (item["name"], item["keeper"]):
+                    record = profile_metadata(self.get_profile(name))
+                    expected_security = item["security"] if name == item["name"] else item["keeper_security"]
+                    if (record["name"] != name or record["ssid_hex"] != item["ssid_hex"]
+                            or record["security"] != expected_security):
+                        raise RuntimeError("Wi-Fi profile changed; remaining cleanup cancelled")
+                result = self.api.WlanDeleteProfile(self.handle, ctypes.byref(self.guid), item["name"], None)
+                self.check_result(result, "WlanDeleteProfile")
+                report["deleted"].append(item["name"])
+            final = self.get_status()
+            if any(final.get(k) != initial.get(k) for k in ("connected", "ssid_hex", "profile")):
+                raise RuntimeError("Wi-Fi connection changed during cleanup")
+            report["after"] = final
+            return report
+        except Exception as exc:
+            report["error"] = str(exc)
+            raise
+        finally:
+            report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
     # ======================================
@@ -622,7 +841,7 @@ def test_profile():
 
 
 # ==========================================
-# MAIN - READ ONLY TEST
+# MAIN - READ-ONLY CHECK OR EXPLICIT BACKED-UP CLEANUP
 # ==========================================
 
 if __name__ == "__main__":
@@ -639,7 +858,14 @@ if __name__ == "__main__":
         default="Wi-Fi"
     )
 
+    parser.add_argument("--cleanup-duplicates", action="store_true",
+                        help="Back up and remove only duplicate ADAS profiles; preserve the current connection")
+    parser.add_argument("--backup-dir", type=Path,
+                        help="New private directory for encrypted profile backups")
+
     args = parser.parse_args()
+    if args.cleanup_duplicates and args.backup_dir is None:
+        parser.error("--cleanup-duplicates requires --backup-dir")
 
     try:
 
@@ -652,6 +878,13 @@ if __name__ == "__main__":
         with WindowsWiFi(
             args.interface
         ) as wifi:
+
+            if args.cleanup_duplicates:
+                result = wifi.cleanup_duplicate_profiles(args.backup_dir)
+                print(json.dumps({"deleted": result["deleted"], "before": result["before"],
+                                  "after": result["after"], "backup_dir": str(args.backup_dir)},
+                                 indent=4, ensure_ascii=False))
+                raise SystemExit(0)
 
             print("Windows WLAN API: OK")
 
