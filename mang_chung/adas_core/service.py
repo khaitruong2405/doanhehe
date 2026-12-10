@@ -1,4 +1,5 @@
 """One camera, one live lane worker, one YOLO model, one CYD guidance sender."""
+from .paths import RUNTIME
 import http.client
 import json
 import logging
@@ -60,7 +61,7 @@ class Core:
         self.ack_at = 0.
         self.seq = 0
         try:
-            self.screen = (ROOT/'data_chay'/'screen_test.flag').read_text() == 'test'
+            self.screen = (RUNTIME/'screen_test.flag').read_text() == 'test'
         except OSError:
             self.screen = False
         self.source_epoch = 0
@@ -451,7 +452,8 @@ class Core:
             if self.screen != value:
                 if value and (self.ack and self.ack.get('active') or self.telemetry.get('throttle_cmd', 0)):
                     raise ValueError('Nhả điều khiển xe trước khi thử màn hình.')
-                path = ROOT/'data_chay'/'screen_test.flag'
+                path = RUNTIME/'screen_test.flag'
+                path.parent.mkdir(parents=True, exist_ok=True)
                 temp = path.with_suffix('.tmp')
                 temp.write_text('test' if value else 'live')
                 temp.replace(path)

@@ -1,21 +1,22 @@
 """Single foreground Tool per Windows laptop; no background core service."""
-import importlib
-import os
 from pathlib import Path
 import sys
+for _base in (Path(__file__).resolve().parents[1], Path(__file__).resolve().parents[1] / "mang_chung"):
+    if str(_base) not in sys.path: sys.path.insert(0, str(_base))
+from adas_core.paths import RUNTIME
+import importlib
+import os
 
-MODULES = {"LDW": "tool01_ldw.main", "FCW": "tool02_fcw.main", "LKA": "tool03_lka.main"}
+MODULES = {"LDW": "ung_dung.LDW.main", "FCW": "ung_dung.FCW.main", "LKA": "ung_dung.LKA.main"}
 
 def main():
     import msvcrt
     if len(sys.argv) != 2 or sys.argv[1] not in MODULES:
         raise SystemExit("Choose LDW, FCW or LKA")
     kind=sys.argv[1]
-    shared = Path(__file__).resolve().parents[1] / 'mang_chung'
-    if str(shared) not in sys.path: sys.path.insert(0, str(shared))
-    root=Path(__file__).resolve().parents[1]
-    run=root/"data_chay"
-    run.mkdir(exist_ok=True)
+    os.environ["ADAS_CAMERA_PROFILE"] = kind
+    run=RUNTIME
+    run.mkdir(parents=True,exist_ok=True)
     with (run/"exclusive_tool.lock").open("a+b") as lock:
         if lock.tell()==0:
             lock.write(b"0")

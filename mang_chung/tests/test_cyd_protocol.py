@@ -1,4 +1,9 @@
 """HTTP protocol integration tests against a mock ESP32-CYD server."""
+import sys
+from pathlib import Path
+_TEST_ROOT = Path(__file__).resolve().parents[2]
+for _base in (_TEST_ROOT, _TEST_ROOT / "mang_chung", _TEST_ROOT / "1_bat_tool"):
+    if str(_base) not in sys.path: sys.path.insert(0, str(_base))
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import http.client
 import json
@@ -13,7 +18,7 @@ for _p in (ROOT, ROOT.parent / "mang_chung"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-from tool03_lka.main import LKAWindow
+from ung_dung.LKA.main import LKAWindow
 
 VALID_KEY = "test-adas-key-2026"
 

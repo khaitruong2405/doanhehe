@@ -1,3 +1,0 @@
-# LKA symmetric mixer polarity correction
-
-Previous working mixer (9eb54cd): positive trim reduces magnitude of logical L, retains R. The symmetric mixer introduced in 2011b6c reversed that channel ordering. User reported old direction correct and new direction incorrect. Restore legacy polarity while preserving mean PWM, saturation and no-reverse limits. P=25,T=+6 => M:-19,-31; T=-6 => M:-31,-19. Regression verifies legacy differential sign whenever nonzero and exact symmetric delta across 6,161 integer combinations. No Python, manual steering, HOLD, watchdog, AEB or STM32 changes. Physical wheel mapping and dynamic acceptance still require lifted-wheel validation. CYD rebuild/flash required.

@@ -1,0 +1,42 @@
+[
+  {
+    "check": "AEB TTC=0 compile",
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "check": "AEB TTC=0 run",
+    "exit": 0,
+    "output": "PASS scheduler C-L-C-R\nPASS AUTO authority, distance floor, latch and terminal result\nPASS KEEP watchdog and no re-arm\nPASS echo fault and AEB OFF\nPASS 60 s continuous AUTO, expired lease and no re-arm\nPASS manual latch and explicit release\nPASS stale center fail-safe\nPASS out-of-range confirmation, conservative pending range and stale gap\nPASS pending near stop and late edge rejection\nPASS TTC arithmetic, range and invalidation\nPASS side TTC disabled, side distance emergency stop preserved\nPASS default shadow mode preserves distance slowdown\nPASS stationary TTC profile and target telemetry\nALL HOST TESTS PASSED\n"
+  },
+  {
+    "check": "AEB TTC=1 compile",
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "check": "AEB TTC=1 run",
+    "exit": 0,
+    "output": "PASS scheduler C-L-C-R\nPASS AUTO authority, distance floor, latch and terminal result\nPASS KEEP watchdog and no re-arm\nPASS echo fault and AEB OFF\nPASS 60 s continuous AUTO, expired lease and no re-arm\nPASS manual latch and explicit release\nPASS stale center fail-safe\nPASS out-of-range confirmation, conservative pending range and stale gap\nPASS pending near stop and late edge rejection\nPASS TTC arithmetic, range and invalidation\nPASS side TTC disabled, side distance emergency stop preserved\nPASS hybrid candidate additive TTC stop\nPASS stationary TTC profile and target telemetry\nALL HOST TESTS PASSED\n"
+  },
+  {
+    "check": "AEB isolation compile",
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "check": "AEB isolation run",
+    "exit": 0,
+    "output": "PASS isolation cadence, counter reset, tagged final snapshots, permanent motor lock\n"
+  },
+  {
+    "check": "LKA PWM mixer compile",
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "check": "LKA PWM mixer run",
+    "exit": 0,
+    "output": "LKA symmetric PWM mixer PASS\n"
+  }
+]

@@ -20,7 +20,7 @@ def main():
         parser.error("samples 10..1000, interval-ms 100..5000")
     import websocket
     root = Path(__file__).resolve().parents[3]
-    out = root / "data_chay" / ("cyd_transport_" + time.strftime("%Y%m%d_%H%M%S") + ".csv")
+    out = root / "data_chay" / "ket_qua" / "logs" / ("cyd_transport_" + time.strftime("%Y%m%d_%H%M%S") + ".csv")
     out.parent.mkdir(parents=True, exist_ok=True)
 
     def report(name, rows):

@@ -7,6 +7,7 @@
 #wait_connected()	Chờ kết nối đúng SSID, Profile và IPv4
 ##
 import argparse
+from functools import lru_cache
 import ctypes
 import json
 import os
@@ -17,8 +18,12 @@ import xml.etree.ElementTree as ET
 
 from ctypes import wintypes
 
-from discover_devices import get_wifi_network
-from wifi_https_client import validate_wifi
+try:
+    from .discover_devices import get_wifi_network
+    from .wifi_https_client import validate_wifi
+except ImportError:
+    from discover_devices import get_wifi_network
+    from wifi_https_client import validate_wifi
 
 
 # ==========================================
@@ -87,6 +92,7 @@ class CONNECTION_PARAMETERS(ctypes.Structure):
 # GET WINDOWS ADAPTER GUID
 # ==========================================
 
+@lru_cache(maxsize=4)
 def get_adapter_guid(interface="Wi-Fi"):
 
     environment = os.environ.copy()
@@ -111,6 +117,7 @@ def get_adapter_guid(interface="Wi-Fi"):
         ],
         capture_output=True,
         text=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         env=environment,
         timeout=15,
         check=True
@@ -417,10 +424,19 @@ class WindowsWiFi:
                 "connected": False
             }
 
-        connection = self.query(
-            WLAN_INTF_OPCODE_CURRENT_CONNECTION,
-            CONNECTION_ATTRIBUTES
-        )
+        try:
+            connection = self.query(
+                WLAN_INTF_OPCODE_CURRENT_CONNECTION,
+                CONNECTION_ATTRIBUTES
+            )
+        except RuntimeError as exc:
+            if str(exc) != "WlanQueryInterface failed: Windows error 5023":
+                raise
+
+            return {
+                "interface": self.interface,
+                "connected": False
+            }
 
         length = connection.ssid.length
 

@@ -1,3 +1,0 @@
-# BEV ownership and LDW diagnosis
-
-Remove the two Metric BEV menu entries added during restoration from LDW. Keep ordinary BEV, ROI, mask, and existing appearance. Add observation-only calibration and static metric preview to LKA, using the same existing calibration file. This is not a change to the steering algorithm. Disarm assist before opening metric tools. LDW continues to consume calibrated geometry internally; thresholds unchanged. Report specific rejection reasons and invalidate pending analysis on loss/test/calibration. Fix mask save callback referencing removed LKA controller. Hardware warning verification remains pending; FCW UI and firmware isolation not addressed in this commit.

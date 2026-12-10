@@ -238,6 +238,8 @@ class WiFiHTTPSClient:
 
         try:
 
+            if path == "/api/camera/profile":
+                connection.timeout = 35
             connection.request(
                 method,
                 path,

@@ -1,7 +1,7 @@
 name: ADAS AEB host regression
 on:
   push:
-    branches: ['adas/ttc-safety-20261207', 'refactor/ldw-fcw-lka-20261207']
+    branches: ['main']
   workflow_dispatch:
 permissions:
   contents: read

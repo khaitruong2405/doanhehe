@@ -4,7 +4,7 @@ idf_build_get_property(adas_python PYTHON)
 # Project root
 
 set(adas_root
-    "${CMAKE_CURRENT_LIST_DIR}/../.."
+    "${CMAKE_CURRENT_LIST_DIR}/../../../mang_chung"
 )
 
 # Wi-Fi configuration

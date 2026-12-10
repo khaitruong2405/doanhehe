@@ -74,6 +74,7 @@ def get_wifi_network(interface="Wi-Fi"):
             command
         ],
         capture_output=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         text=True,
         encoding="utf-8",
         errors="replace",

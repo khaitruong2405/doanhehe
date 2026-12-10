@@ -1,4 +1,5 @@
 """Shared CSV performance and telemetry logger for LDW, FCW, and LKA tools."""
+from .paths import RESULTS
 import csv
 from datetime import datetime
 from pathlib import Path
@@ -59,12 +60,11 @@ def sample_system_metrics(use_cuda: bool = False) -> dict:
 
 
 class PerfCsvLogger:
-    """Thread-safe CSV logger writing to data_chay/perf_<tool>_<date>.csv."""
+    """Thread-safe CSV logger writing to data_chay/ket_qua/<TOOL>/perf_<tool>_<date>.csv."""
 
     def __init__(self, tool_name: str, log_dir: Path | None = None):
         self.tool_name = tool_name
-        root = Path(__file__).resolve().parents[2]
-        self.log_dir = log_dir or (root / "data_chay")
+        self.log_dir = log_dir or (RESULTS / tool_name.upper())
         self.log_dir.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.path = self.log_dir / f"perf_{tool_name.lower()}_{stamp}.csv"

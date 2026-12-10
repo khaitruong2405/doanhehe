@@ -1,3 +1,0 @@
-# B4.4 — Target build CI (2026-12-07)
-
-Đã xác nhận host CI run 47789107121: 18 nhóm PASS (9 x 2 cấu hình), py_compile PASS. Bổ sung CI cross-compile/link STM32 bằng ARM GCC, dùng danh sách object của CubeIDE Debug và linker script tương đối; hai profile TTC OFF/ON. Không dùng Makefile đường dẫn D: tuyệt đối. Bổ sung kiểm tra JS thực nhúng trong gateway_index_html.h bằng Node. CYD build với ESP-IDF v5.5 container, cấu hình mạng/TLS giả tạo chỉ trong runner, không dùng bí mật thật, không upload binary có thông tin giả và không flash. Các job chưa có kết quả tại lúc commit. Host không thay thế kiểm thử vật lý. Main/Tool/UI layout không đổi.

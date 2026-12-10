@@ -15,6 +15,7 @@
 #include "wifi_store.h"
 
 #include "wifi_security_config.h"
+#include "camera_capture.h"
 
 
 #define WIFI_REQUEST_MAX_SIZE 1024
@@ -470,6 +471,47 @@ static esp_err_t wifi_confirm_handler(
  * REGISTER HTTPS ROUTES
  * ========================================= */
 
+static esp_err_t camera_profile_handler(httpd_req_t *request)
+{
+    if (!authorized(request)) return unauthorized(request);
+    if (request->method == HTTP_POST) {
+        char body[64];
+        if (request->content_len <= 0 || request->content_len >= sizeof(body))
+            return httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "Expected profile LDW, FCW or LKA");
+        size_t received = 0;
+        while (received < request->content_len) {
+            int n = httpd_req_recv(request, body + received, request->content_len - received);
+            if (n <= 0) return httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "Incomplete profile request");
+            received += n;
+        }
+        body[received] = 0;
+        cJSON *json = cJSON_Parse(body);
+        cJSON *profile = cJSON_GetObjectItemCaseSensitive(json, "profile");
+        bool valid = cJSON_IsString(profile) &&
+            (!strcmp(profile->valuestring, "FCW") || !strcmp(profile->valuestring, "LDW") || !strcmp(profile->valuestring, "LKA"));
+        bool vga = valid && !strcmp(profile->valuestring, "FCW");
+        cJSON_Delete(json);
+        if (!valid) return httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "Unknown camera profile");
+        esp_err_t err = camera_capture_profile(vga);
+        if (err != ESP_OK) {
+            char error[128];
+            snprintf(error, sizeof(error), "Camera profile failed: %s; camera data invalid", esp_err_to_name(err));
+            httpd_resp_set_status(request, "503 Service Unavailable");
+            return httpd_resp_sendstr(request, error);
+        }
+    }
+    unsigned w=0,h=0,q=0,g=0;
+    if (!camera_capture_status(&w,&h,&q,&g) || !camera_capture_ready()) {
+        httpd_resp_set_status(request, "503 Service Unavailable");
+        return httpd_resp_sendstr(request, "Camera data invalid");
+    }
+    char body[160];
+    snprintf(body,sizeof(body), "{\"width\":%u,\"height\":%u,\"quality\":%u,\"generation\":%u,\"camera_ready\":true}",w,h,q,g);
+    httpd_resp_set_type(request,"application/json");
+    httpd_resp_set_hdr(request,"Cache-Control","no-store");
+    return httpd_resp_sendstr(request,body);
+}
+
 static esp_err_t register_route(
     const char *path,
     httpd_method_t method,
@@ -536,7 +578,7 @@ esp_err_t wifi_https_start(void)
 
     config.httpd.max_open_sockets = 1;
 
-    config.httpd.max_uri_handlers = 4;
+    config.httpd.max_uri_handlers = 6;
 
     config.httpd.lru_purge_enable = true;
 
@@ -595,6 +637,11 @@ esp_err_t wifi_https_start(void)
     if (err != ESP_OK)
         goto fail;
 
+
+    err = register_route("/api/camera/profile", HTTP_GET, camera_profile_handler);
+    if (err != ESP_OK) goto fail;
+    err = register_route("/api/camera/profile", HTTP_POST, camera_profile_handler);
+    if (err != ESP_OK) goto fail;
 
     atomic_store(&s_https_ready, true);
 

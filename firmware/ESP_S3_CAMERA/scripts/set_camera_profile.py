@@ -34,18 +34,8 @@ def main():
             if 'CONFIG_TCP_SND_BUF_DEFAULT=' in text:
                 text=replace_setting(text,'CONFIG_TCP_SND_BUF_DEFAULT',args.send_buffer)
         if text!=original:path.write_text(text,encoding='utf-8')
-    width,height=(640,480) if args.resolution=='VGA' else (320,240)
-    path=ROOT/'include/camera_capture.h'
-    text=path.read_text()
-    text=re.sub(r'#define ADAS_CAMERA_WIDTH \d+',f'#define ADAS_CAMERA_WIDTH {width}',text)
-    text=re.sub(r'#define ADAS_CAMERA_HEIGHT \d+',f'#define ADAS_CAMERA_HEIGHT {height}',text)
-    path.write_text(text)
-    path=ROOT/'main/camera_capture.c'
-    text=path.read_text()
-    text=re.sub(r'\.frame_size = FRAMESIZE_(?:VGA|QVGA)',f'.frame_size = FRAMESIZE_{args.resolution}',text)
-    text=re.sub(r'OV2640 ready, (?:VGA|QVGA) \d+x\d+',f'OV2640 ready, {args.resolution} {width}x{height}',text)
-    path.write_text(text)
-    print(json.dumps({'cpu_mhz':args.cpu,'tcp_send_buffer_bytes':args.send_buffer,'width':width,'height':height,'jpeg_quality':10}))
+    print(json.dumps({'cpu_mhz':args.cpu,'tcp_send_buffer_bytes':args.send_buffer,
+                      'camera_profile':'dynamic; select through authenticated HTTPS API'}))
 
 
 if __name__=='__main__':main()

@@ -1,3 +1,8 @@
+import sys
+from pathlib import Path
+_TEST_ROOT = Path(__file__).resolve().parents[2]
+for _base in (_TEST_ROOT, _TEST_ROOT / "mang_chung", _TEST_ROOT / "1_bat_tool"):
+    if str(_base) not in sys.path: sys.path.insert(0, str(_base))
 import unittest
 from pathlib import Path
 import sys

@@ -3,6 +3,7 @@
 One owner, read-only CYD polling, existing MP3 clips, AEB preempts other clips.
 Run independently of Tools 1/2/3. Ctrl+C stops playback.
 """
+from adas_core.paths import RUNTIME
 import argparse
 import ctypes
 import time
@@ -79,8 +80,8 @@ def main():
     parser.add_argument("--host", required=True, help="CYD IPv4 address")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
-    run = root / "data_chay"
-    run.mkdir(exist_ok=True)
+    run = RUNTIME
+    run.mkdir(parents=True,exist_ok=True)
     with (run / "voice_listener.lock").open("a+b") as lock:
         lock.seek(0)
         if not lock.read(1):

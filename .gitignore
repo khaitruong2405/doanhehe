@@ -19,3 +19,9 @@ mang_chung/config/wifi.bootstrap.json
 AUDIT_LKA_EXPORT.zip
 
 luu_tru/*.zip
+
+# Reorganized runtime, flash archives and source snapshots
+data_chay/tam/
+luu_tru/sao_luu_flash/
+luu_tru/sao_luu_ma/
+luu_tru/build_cu/

@@ -1,0 +1,12 @@
+{
+  "top_w": 60,
+  "top_y": 66,
+  "bot_w": 80,
+  "bot_y": 100,
+  "white_thr": 94,
+  "avg_frames": 9,
+  "gain": 0.4,
+  "deadband": 2,
+  "max_trim": 15,
+  "lane_width_pct": 100
+}

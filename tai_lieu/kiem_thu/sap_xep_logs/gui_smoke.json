@@ -1,0 +1,26 @@
+[
+  {
+    "tool": "LDW",
+    "exit": 0,
+    "output": "{\"tool\": \"LDW\", \"widgets\": 19, \"initialized\": true, \"device_io\": \"blocked\", \"workers\": \"disabled\"}\n",
+    "error": ""
+  },
+  {
+    "tool": "FCW",
+    "exit": 0,
+    "output": "{\"tool\": \"FCW\", \"widgets\": 4, \"initialized\": true, \"device_io\": \"blocked\", \"workers\": \"disabled\"}\n",
+    "error": ""
+  },
+  {
+    "tool": "LKA",
+    "exit": 0,
+    "output": "{\"tool\": \"LKA\", \"widgets\": 4, \"initialized\": true, \"device_io\": \"blocked\", \"workers\": \"disabled\"}\n",
+    "error": ""
+  },
+  {
+    "tool": "WIFI",
+    "exit": 0,
+    "output": "{\"tool\": \"WIFI\", \"widgets\": 1, \"initialized\": true, \"device_io\": \"blocked\", \"workers\": \"disabled\"}\n",
+    "error": ""
+  }
+]

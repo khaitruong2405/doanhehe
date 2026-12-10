@@ -1,5 +1,6 @@
 """Tool 00: Wi-Fi only. Unconfirmed ESP trials expire in firmware."""
 import argparse
+import sys
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -10,6 +11,10 @@ from wifi_https_client import WiFiHTTPSClient, validate_wifi, load_security
 from windows_wifi import WindowsWiFi, create_profile_xml
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from adas_core.paths import RUNTIME
+from adas_core.device_manager import confirmed_cache, verified_identity
 CONFIG_FILE = ROOT / 'config' / 'wifi.local.json'
 TYPES = {'camera': 'esp32s3-cam', 'cyd': 'esp32-cyd'}
 
@@ -124,6 +129,25 @@ class WiFiManager:
         return result
 
     def sync(self, ssid, password, progress=lambda message: None):
+        """Never change Wi-Fi through Tool 00 while a live ADAS Tool owns the lock."""
+        import msvcrt
+        lock_path = RUNTIME / 'exclusive_tool.lock'
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        with lock_path.open('a+b') as lock:
+            if lock_path.stat().st_size == 0:
+                lock.write(b'0'); lock.flush()
+            lock.seek(0)
+            try:
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError as exc:
+                raise RuntimeError('Đóng Tool 1/2/3 trước khi đồng bộ Wi-Fi') from exc
+            try:
+                return self._sync(ssid, password, progress)
+            finally:
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+
+    def _sync(self, ssid, password, progress=lambda message: None):
         """Best-effort 2-device trial, NOT a distributed atomic transaction."""
         validate_wifi(ssid, password)
         self.check_security()
@@ -133,6 +157,7 @@ class WiFiManager:
         if not self._same_laptop(old, self.laptop_status()):
             raise RuntimeError('Laptop đổi mạng khi đang quét')
         initial = self.verify_devices()
+        initial_ids = {name: verified_identity(name, devices[name], initial[name]) for name in TYPES}
         for name, status in initial.items():
             if status.get('ssid') != old['ssid']:
                 raise RuntimeError(f'{name}: không cùng SSID với laptop')
@@ -168,6 +193,8 @@ class WiFiManager:
                     try:
                         candidates = self.scan_devices()
                         statuses = self.verify_devices()
+                        if any(verified_identity(n, candidates[n], statuses[n]) != initial_ids[n] for n in TYPES):
+                            raise RuntimeError("Device ID changed during Wi-Fi trial")
                         now = self.laptop_status()
                         if now['ssid_hex'] != ssid.encode('utf-8').hex() or now['profile'] != profile:
                             raise RuntimeError('Laptop không còn ở mạng đích')
@@ -186,12 +213,15 @@ class WiFiManager:
                 if errors:
                     raise RuntimeError('Xác nhận NVS không đầy đủ: ' + str(errors))
                 final = self.verify_devices()
+                if any(verified_identity(n, ready[n], final[n]) != initial_ids[n] for n in TYPES):
+                    raise RuntimeError("Device ID changed after Wi-Fi confirmation")
                 laptop = self.laptop_status()
                 if (laptop['ssid_hex'] != ssid.encode('utf-8').hex()
                     or laptop['profile'] != profile
                     or not all(s.get('ssid') == ssid and s.get('trial_state') == 'IDLE'
                                for s in final.values())):
                     raise RuntimeError('Không xác minh được trạng thái cuối')
+                confirmed_cache(laptop, ready, final)
                 save_target(ssid, password)
                 return {'laptop': laptop, **ready, 'tls_status': final}
             except Exception as exc:

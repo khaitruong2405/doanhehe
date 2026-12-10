@@ -1,3 +1,0 @@
-# LKA controller tuning — 2026-12-08
-
-User requested three sliders in existing Tool 3 settings. Gain 0–1 step .01 (default .35), deadband 0–30 px (default 5), max trim 0–15 PWM points (default 15). Existing config murtaza_cfg.json loads missing keys with defaults and saves tuning; malformed tuning values fall back or clamp. Main UI thread snapshots values; assist worker uses snapshot, not Tk variables. Tuning does not reset histogram history. Default trim calculation unchanged, no new activation conditions or firmware edits. Status displays current settings and wording for HOLD. Added three unit tests to existing isolation suite. No claim of physical stability or measured PWM; test tuning on raised wheels first. Histogram lane-center and PWM slew changes are separate.

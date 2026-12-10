@@ -1,7 +1,8 @@
 param(
     [ValidateSet('build', 'flash', 'monitor', 'menuconfig', 'size', 'reconfigure')]
     [string]$Action = 'build',
-    [string]$Port = 'COM6'
+    [string]$Port = 'COM6',
+    [string]$BuildDirectory = 'build_dynamic_profile'
 )
 $ErrorActionPreference = 'Stop'
 $taskProject = Split-Path -Parent $PSScriptRoot
@@ -32,7 +33,7 @@ if (-not $env:ESP_ROM_ELF_DIR) {
     $taskRomElfs = Join-Path $taskPackages 'tool-esp-rom-elfs'
     if (Test-Path -LiteralPath $taskRomElfs) { $env:ESP_ROM_ELF_DIR = $taskRomElfs }
 }
-$taskArgs = @('-C', $taskProject)
+$taskArgs = @('-C', $taskProject, '-B', (Join-Path $taskProject $BuildDirectory))
 if ($Action -in @('flash', 'monitor')) { $taskArgs += @('-p', $Port) }
 $taskArgs += $Action
 & $taskPython (Join-Path $env:IDF_PATH 'tools\idf.py') @taskArgs

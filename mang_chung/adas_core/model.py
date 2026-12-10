@@ -1,8 +1,9 @@
+from adas_core.paths import LDW_CONFIG, MODEL_RUNS, REFERENCE_MODEL
 from .client import ROOT
 
-CONFIG = ROOT / "1_bat_tool" / "cau_hinh"
-RUNS = CONFIG.parent.parent / 'data_chay' / 'yolo_dataset' / 'runs'
-REFERENCE = CONFIG.parent / 'hieu_chinh_va_day_lai' / 'yolo' / 'Model' / 'autonomous_vehicle.pt'
+CONFIG = LDW_CONFIG
+RUNS = MODEL_RUNS
+REFERENCE = REFERENCE_MODEL
 
 def current_model():
     try:

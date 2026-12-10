@@ -1,4 +1,9 @@
 """Unit tests for Tool 1 (LDW), Tool 2 (FCW), Tool 3 (LKA), and PerfCsvLogger."""
+import sys
+from pathlib import Path
+_TEST_ROOT = Path(__file__).resolve().parents[2]
+for _base in (_TEST_ROOT, _TEST_ROOT / "mang_chung", _TEST_ROOT / "1_bat_tool"):
+    if str(_base) not in sys.path: sys.path.insert(0, str(_base))
 from collections import deque
 import csv
 from pathlib import Path
@@ -16,9 +21,9 @@ for _p in (ROOT, ROOT.parent / "mang_chung"):
 
 import tool_launcher
 from adas_core.perf_logger import CSV_HEADERS, PerfCsvLogger
-from tool01_ldw.main import DEFAULTS as LDW_DEFAULTS, detect_lanes_ldw
-from tool02_fcw.main import evaluate_fcw_risk
-from tool03_lka.main import DEFAULTS as LKA_DEFAULTS, process_lka_lane
+from ung_dung.LDW.main import DEFAULTS as LDW_DEFAULTS, detect_lanes_ldw
+from ung_dung.FCW.main import evaluate_fcw_risk
+from ung_dung.LKA.main import DEFAULTS as LKA_DEFAULTS, process_lka_lane
 
 
 class TestToolsIsolation(unittest.TestCase):
@@ -69,25 +74,25 @@ if __name__ == "__main__":
 
 class TestFCWFusion(unittest.TestCase):
     def test_radar_only(self):
-        from tool02_fcw.risk import fuse
+        from ung_dung.FCW.risk import fuse
         self.assertEqual(fuse("SAFE",29),("WARNING","RADAR"))
         self.assertEqual(fuse("UNKNOWN",29),("WARNING","RADAR"))
     def test_both(self):
-        from tool02_fcw.risk import fuse
+        from ung_dung.FCW.risk import fuse
         self.assertEqual(fuse("WARNING",29),("DANGER","VISION+RADAR"))
     def test_unknown(self):
-        from tool02_fcw.risk import fuse
+        from ung_dung.FCW.risk import fuse
         self.assertEqual(fuse("SAFE")[0],"UNKNOWN")
         self.assertEqual(fuse("UNKNOWN",100)[0],"UNKNOWN")
     def test_clear(self):
-        from tool02_fcw.risk import fuse
+        from ung_dung.FCW.risk import fuse
         self.assertEqual(fuse("SAFE",100)[0],"SAFE")
         self.assertEqual(fuse("SAFE",radar_clear=True)[0],"SAFE")
 
 
 class TestLKAUiGeometry(unittest.TestCase):
     def test_tool1_image_geometry_reused(self):
-        from tool03_lka.main import tinh_khung_anh
+        from ung_dung.LKA.main import tinh_khung_anh
         self.assertEqual(tinh_khung_anh(800, 600, 320, 240, 'vua'), (0, 0, 800, 600))
         self.assertEqual(tinh_khung_anh(800, 600, 320, 240, 'goc'), (240, 180, 320, 240))
 
@@ -99,13 +104,13 @@ class TestLKAUiGeometry(unittest.TestCase):
 
 class TestLKATuning(unittest.TestCase):
     def test_defaults_preserve_old_trim(self):
-        from tool03_lka.main import calculate_trim
+        from ung_dung.LKA.main import calculate_trim
         for curve in (-250, -45, -37.4, -5, 0, 5, 5.1, 37.4, 45, 250):
             expected = 0 if abs(curve) <= 5.0 else int(max(-15, min(15, round(curve * 0.35))))
             self.assertEqual(calculate_trim(curve, {}), expected)
 
     def test_gain_deadband_and_max_trim(self):
-        from tool03_lka.main import calculate_trim
+        from ung_dung.LKA.main import calculate_trim
         cfg = {"gain": .10, "deadband": 8, "max_trim": 6}
         self.assertEqual(calculate_trim(8, cfg), 0)
         self.assertEqual(calculate_trim(30, cfg), 3)
@@ -116,7 +121,7 @@ class TestLKATuning(unittest.TestCase):
         self.assertEqual(calculate_trim(250, dict(cfg, max_trim=0)), 0)
 
     def test_invalid_saved_values(self):
-        from tool03_lka.main import normalized_tuning, calculate_trim
+        from ung_dung.LKA.main import normalized_tuning, calculate_trim
         self.assertEqual(normalized_tuning({"gain": "nan", "deadband": -5, "max_trim": 999}),
                          {"gain": .35, "deadband": 0, "max_trim": 15})
         self.assertEqual(normalized_tuning({"gain": "bad", "deadband": None}),
@@ -126,7 +131,7 @@ class TestLKATuning(unittest.TestCase):
 
 class TestLKAPairedCenters(unittest.TestCase):
     def test_balanced_center_with_unequal_brightness_width(self):
-        from tool03_lka.main import paired_lane_centers
+        from ung_dung.LKA.main import paired_lane_centers
         mask = np.zeros((240,320), np.uint8)
         mask[:,55:65] = 255
         mask[:,250:270] = 255
@@ -135,13 +140,13 @@ class TestLKAPairedCenters(unittest.TestCase):
         self.assertAlmostEqual(far[0]-near[0], 0)
 
     def test_single_boundary_is_not_a_center(self):
-        from tool03_lka.main import paired_lane_centers
+        from ung_dung.LKA.main import paired_lane_centers
         mask = np.zeros((240,320), np.uint8)
         mask[:,250:260] = 255
         self.assertIsNone(paired_lane_centers(mask))
 
     def test_curved_pair_preserves_direction(self):
-        from tool03_lka.main import paired_lane_centers
+        from ung_dung.LKA.main import paired_lane_centers
         mask = np.zeros((240,320), np.uint8)
         for y in range(240):
             shift = (240-y)//8
@@ -151,7 +156,7 @@ class TestLKAPairedCenters(unittest.TestCase):
         self.assertGreater(far[0]-near[0], 0)
 
     def test_applied_pwm_uses_only_fresh_stm32_fields(self):
-        from tool03_lka.main import applied_pwm
+        from ung_dung.LKA.main import applied_pwm
         status = {"ecu_online":True,"aeb_test_valid":True,"applied_left":-24,"applied_right":-30}
         self.assertEqual(applied_pwm(status),(-24,-30))
         self.assertEqual(applied_pwm(dict(status,applied_left=0,applied_right=0)),(0,0))
@@ -163,7 +168,7 @@ class TestLKAPairedCenters(unittest.TestCase):
 
 class TestLKAIndependentTracking(unittest.TestCase):
     def test_nonoverlapping_rows(self):
-        from tool03_lka.main import select_lane
+        from ung_dung.LKA.main import select_lane
         mask=np.zeros((240,320),np.uint8)
         for a,b in [(75,105),(170,195)]:
             mask[a:b,50:60]=255
@@ -177,7 +182,7 @@ class TestLKAIndependentTracking(unittest.TestCase):
         self.assertAlmostEqual(pair[0][0],154.5,places=1)
 
     def test_single_side_requires_recent_pair_and_calibration(self):
-        from tool03_lka.main import select_lane
+        from ung_dung.LKA.main import select_lane
         mask=np.zeros((240,320),np.uint8)
         mask[:,50:60]=255
         mask[:,250:260]=255
@@ -190,7 +195,7 @@ class TestLKAIndependentTracking(unittest.TestCase):
         self.assertEqual(select_lane(mask,tracker,62.5)[1],"LOST")
 
     def test_slew_and_limit(self):
-        from tool03_lka.main import slew_trim
+        from ung_dung.LKA.main import slew_trim
         self.assertAlmostEqual(slew_trim(0,15,.15,15),1.8)
         self.assertAlmostEqual(slew_trim(8,-15,.15,15),6.2)
         self.assertEqual(slew_trim(8,15,.15,5),5)
@@ -198,27 +203,27 @@ class TestLKAIndependentTracking(unittest.TestCase):
 
 class TestLKAAutoWidthAndOffset(unittest.TestCase):
     def test_auto_width_and_continuous_single_side(self):
-        from tool03_lka.main import select_lane
+        from ung_dung.LKA.main import select_lane
         from unittest.mock import patch
         mask=np.zeros((240,320),np.uint8)
         mask[:,50:60]=255
         mask[:,250:260]=255
         tracker={}
-        with patch("tool03_lka.main.time.monotonic",return_value=10.0):
+        with patch("ung_dung.LKA.main.time.monotonic",return_value=10.0):
             for _ in range(3):
                 self.assertEqual(select_lane(mask,tracker,0)[1],"FULL")
         mask[:,250:260]=0
         for now in (10.4,10.8,11.2,11.6,12.0):
-            with patch("tool03_lka.main.time.monotonic",return_value=now):
+            with patch("ung_dung.LKA.main.time.monotonic",return_value=now):
                 pair,state=select_lane(mask,tracker,0)
                 self.assertEqual(state,"LEFT_ONLY")
                 self.assertAlmostEqual(pair[0][0],154.5)
         self.assertEqual(tracker["full_stamp"],10.0)
-        with patch("tool03_lka.main.time.monotonic",return_value=13.1):
+        with patch("ung_dung.LKA.main.time.monotonic",return_value=13.1):
             self.assertEqual(select_lane(mask,tracker,0)[1],"LOST")
 
     def test_offset_correction(self):
-        from tool03_lka.main import steering_error, calculate_trim
+        from ung_dung.LKA.main import steering_error, calculate_trim
         self.assertEqual(steering_error(0,18),9)
         self.assertGreater(calculate_trim(steering_error(0,18),{}),0)
         self.assertLess(calculate_trim(steering_error(0,-18),{}),0)

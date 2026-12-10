@@ -1,2 +1,0 @@
-# Tool isolation phase 1 — 2026-12-07
-Branch from verified AEB commit 9b7a3b1. Add explicit LKA entry, direct camera (no core auto-launch), exclusive Windows launcher and common camera input. No AEB edits. Legacy launchers remain until LDW and FCW entrypoints are added in next commit. Lock only covers new launcher, not legacy processes. Windows integration untested.

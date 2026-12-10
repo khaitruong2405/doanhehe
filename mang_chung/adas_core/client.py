@@ -1,4 +1,5 @@
 """Local IPC for all ADAS windows. Only the Core connects to the devices."""
+from .paths import LOGS
 import http.client
 import json
 import os
@@ -52,8 +53,8 @@ def ensure():
             env['PYTHONIOENCODING'] = 'utf-8:backslashreplace'
             env['PYTHONPATH'] = os.pathsep.join(map(str, (
                 ROOT / '1_bat_tool', ROOT / 'mang_chung', ROOT)))
-            run_dir = ROOT / 'data_chay'
-            run_dir.mkdir(exist_ok=True)
+            run_dir = LOGS
+            run_dir.mkdir(parents=True,exist_ok=True)
             with (run_dir / 'adas_core.log').open('ab') as log:
                 subprocess.Popen([sys.executable, '-m', 'adas_core.service'],
                                  cwd=run_dir, env=env, stdout=log, stderr=log,

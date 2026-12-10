@@ -51,30 +51,6 @@ static atomic_uint s_capture_us;
 static atomic_uint s_send_us;
 static atomic_uint s_errors;
 
-/* Last JPEG from the laptop stream. Only copy under the lock; never send
- * across the network while holding it. */
-static SemaphoreHandle_t s_preview_lock;
-static uint8_t *s_preview;
-static size_t s_preview_size;
-static int64_t s_preview_time;
-
-static void preview_store(const camera_fb_t *frame)
-{
-    if (!s_preview || frame->len > PREVIEW_CAPACITY ||
-        xSemaphoreTake(s_preview_lock, 0) != pdTRUE) {
-        return;
-    }
-    int64_t now = esp_timer_get_time();
-    if (!s_preview_size || now - s_preview_time >= PREVIEW_INTERVAL_US) {
-        memcpy(s_preview, frame->buf, frame->len);
-        s_preview_size = frame->len;
-        s_preview_time = now;
-    }
-    xSemaphoreGive(s_preview_lock);
-}
-
-
-
 /* ==================================================
  * CAMERA STATUS JSON
  * ================================================== */
@@ -86,6 +62,10 @@ static char *status_json(void)
     if (!json)
         return NULL;
 
+    unsigned width=0, height=0, quality=0, generation=0;
+    camera_capture_status(&width, &height, &quality, &generation);
+    cJSON_AddNumberToObject(json, "generation", generation);
+    cJSON_AddNumberToObject(json, "free_psram_bytes", heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
     wifi_ap_record_t ap = {0};
 
     const bool wifi = adas_wifi_connected();
@@ -154,7 +134,7 @@ static char *status_json(void)
         json,
         "width",
         camera_capture_ready()
-        ? ADAS_CAMERA_WIDTH
+        ? width
         : 0
     );
 
@@ -162,14 +142,14 @@ static char *status_json(void)
         json,
         "height",
         camera_capture_ready()
-        ? ADAS_CAMERA_HEIGHT
+        ? height
         : 0
     );
 
     cJSON_AddNumberToObject(
         json,
         "quality",
-        ADAS_CAMERA_QUALITY
+        quality
     );
 
     cJSON_AddNumberToObject(
@@ -392,44 +372,11 @@ static esp_err_t root_handler(
  * GET /capture
  * ================================================== */
 
-static esp_err_t preview_capture(httpd_req_t *request)
-{
-    if (!s_preview) {
-        return unavailable(request, "Stream active; preview buffer unavailable");
-    }
-
-    uint8_t *copy = heap_caps_malloc(PREVIEW_CAPACITY, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (!copy) {
-        return unavailable(request, "Stream active; preview memory busy");
-    }
-    size_t length = 0;
-    if (xSemaphoreTake(s_preview_lock, pdMS_TO_TICKS(10)) == pdTRUE) {
-        if (s_preview_size && esp_timer_get_time() - s_preview_time <= PREVIEW_MAX_AGE_US) {
-            length = s_preview_size;
-            memcpy(copy, s_preview, length);
-        }
-        xSemaphoreGive(s_preview_lock);
-    }
-
-    esp_err_t result;
-    if (length) {
-        httpd_resp_set_type(request, "image/jpeg");
-        httpd_resp_set_hdr(request, "Cache-Control", "no-store");
-        result = httpd_resp_send(request, (const char *)copy, length);
-    } else {
-        result = unavailable(request, "Stream active; waiting for a recent JPEG");
-    }
-    heap_caps_free(copy);
-    return result;
-}
-
 static esp_err_t capture_handler(
     httpd_req_t *request
 )
 {
-    if (atomic_load(&s_streaming)) {
-        return preview_capture(request);
-    }
+
 
     camera_fb_t *frame =
         camera_capture_get();
@@ -606,10 +553,12 @@ static esp_err_t stream_handler(
         );
 
 
+    const unsigned generation = camera_capture_generation();
+
     /* Main streaming loop */
 
     while (error == ESP_OK &&
-           adas_wifi_connected()) {
+           adas_wifi_connected() && generation == camera_capture_generation()) {
 
         const int64_t capture_started =
             esp_timer_get_time();
@@ -627,6 +576,10 @@ static esp_err_t stream_handler(
             )
         );
 
+        if (frame && generation != camera_capture_generation()) {
+            camera_capture_release(frame);
+            break;
+        }
         size_t packet_size = 0;
 
         if (frame) {
@@ -666,7 +619,7 @@ static esp_err_t stream_handler(
                     <= PACKET_CAPACITY
 
             ) {
-                preview_store(frame);
+
 
                 memcpy(
 
@@ -692,15 +645,16 @@ static esp_err_t stream_handler(
             }
 
 
-            /* Release framebuffer before TCP write */
+            /* Keep framebuffer lease through TCP write, excluding reconfiguration. */
 
-            camera_capture_release(frame);
+            /* Lease retained until TCP send finishes. */
         }
 
 
         /* Invalid or missing frame */
 
         if (!packet_size) {
+            if (frame) camera_capture_release(frame);
 
             atomic_fetch_add(
                 &s_errors,
@@ -724,6 +678,8 @@ static esp_err_t stream_handler(
 
             packet_size
         );
+
+        if (frame) camera_capture_release(frame);
 
         atomic_store(
 
@@ -805,13 +761,6 @@ bool camera_http_start(void)
         return true;
     }
 
-
-    if (!s_preview_lock) {
-        s_preview_lock = xSemaphoreCreateMutex();
-    }
-    if (s_preview_lock && !s_preview) {
-        s_preview = heap_caps_malloc(PREVIEW_CAPACITY, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    }
 
     /* =====================================
      * HTTP CONTROL SERVER - PORT 80

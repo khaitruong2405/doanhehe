@@ -21,7 +21,7 @@
 
 static spi_device_handle_t spi_lcd;
 static lv_color_t buf1[LCD_WIDTH * BUFFER_LINES];
-static lv_color_t buf2[LCD_WIDTH * BUFFER_LINES];
+
 static lv_display_t *disp = NULL;
 
 static void cmd(uint8_t c) {
@@ -86,6 +86,6 @@ static void flush_cb(lv_display_t *disp_drv, const lv_area_t *a, uint8_t *px_map
 
 void gateway_display_register_lvgl(void) {
     disp = lv_display_create(LCD_WIDTH, LCD_HEIGHT);
-    lv_display_set_buffers(disp, buf1, buf2, sizeof(buf1), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_buffers(disp, buf1, NULL, sizeof(buf1), LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(disp, flush_cb);
 }
